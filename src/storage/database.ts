@@ -2,19 +2,43 @@ import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { initialConfig, loadConfig } from "../config.js";
+import { memorySchema } from "./schema.js";
 
 const applicationId = 0x4a5a4849; // JZHI
-const schemaVersion = 1;
+const currentVersion = 2;
 
 function verify(db: DatabaseSync) {
   const id = db.prepare("PRAGMA application_id").get()?.application_id;
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
-  if (id !== applicationId || version !== schemaVersion) {
+  if (id !== applicationId || (version !== 1 && version !== currentVersion)) {
     throw new Error("数据库身份或版本不兼容，请核对数据目录和应用版本。");
   }
-  const row = db.prepare("SELECT applied_at FROM schema_migrations WHERE version = ?").get(schemaVersion);
-  if (typeof row?.applied_at !== "string") throw new Error("数据库缺少有效迁移记录。");
-  return { schemaVersion, initializedAt: row.applied_at };
+  const rows = db.prepare("SELECT version, applied_at FROM schema_migrations ORDER BY version").all();
+  const initializedAt = rows[0]?.applied_at;
+  if (typeof initializedAt !== "string" || rows.length !== version ||
+      rows.some((row, i) => row.version !== i + 1 || typeof row.applied_at !== "string")) {
+    throw new Error("数据库缺少有效迁移记录。");
+  }
+  return { schemaVersion: version, initializedAt };
+}
+
+export function withMemory<T>(home: string, write: boolean, action: (db: DatabaseSync) => T): T {
+  status(home);
+  const db = new DatabaseSync(join(home, "jianzhi.db"), { readOnly: !write });
+  try {
+    db.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
+    const info = verify(db);
+    if (info.schemaVersion === 1) {
+      if (!write) throw new Error("尚未同步资料，请先执行 sync。");
+      db.exec(memorySchema);
+    }
+    const result = action(db);
+    db.exec("COMMIT");
+    return result;
+  } finally {
+    // Closing also rolls back a failed migration or incomplete batch.
+    db.close();
+  }
 }
 
 export function status(home: string, { check = false } = {}) {
@@ -52,8 +76,8 @@ export function initialize(home: string) {
         version INTEGER PRIMARY KEY,
         applied_at TEXT NOT NULL
       ) STRICT;
-      INSERT INTO schema_migrations VALUES (${schemaVersion}, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-      PRAGMA user_version = ${schemaVersion};
+      INSERT INTO schema_migrations VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      ${memorySchema}
       COMMIT;
     `);
   } finally {

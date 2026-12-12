@@ -32,7 +32,7 @@ test('init is idempotent; --home wins and local checks preserve user settings', 
   const other = join(root, 'other');
   const initial = run(other, '--home', home, 'init');
   assert.equal(initial.created, true);
-  assert.equal(initial.schemaVersion, 1);
+  assert.equal(initial.schemaVersion, 2);
   assert.equal(existsSync(other), false);
   const path = join(home, 'config.json');
   const config = JSON.parse(readFileSync(path, 'utf8'));
