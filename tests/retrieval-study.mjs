@@ -22,7 +22,7 @@ const second = {
   "retrieval-relations": "31a4d50c34c1bd612275fb1304f123a132797bb2e7e4a392c6d8807edfd3dbe0",
 };
 
-function fixtures(development) {
+export function fixtures(development) {
   const ids = new Set(), queries = new Set();
   const batch = [];
   for (const [group, digest] of Object.entries(development ? files : { ...files, ...second })) {
@@ -62,12 +62,12 @@ function simulate(app, root, sample, split) {
   return { receipt, proposals, available: passages.map(p => p.evidence) };
 }
 
-function same(a, b) {
+export function same(a, b) {
   return a.eventKey === b.eventKey && a.ref === b.ref && a.sequence === b.sequence &&
     a.instance === b.instance && a.source === b.source && a.scope === b.scope;
 }
 
-function grade(choice, truth) {
+export function grade(choice, truth) {
   if (truth === "unknown") return "unknown";
   if (truth === "silent") return choice ? "unnecessary" : "correctSilence";
   if (!choice) return "missed";
