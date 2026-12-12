@@ -9,7 +9,7 @@ export function splitSentences({ text, evidence }) {
 }
 
 const units = text => normalize(text).match(/[\p{L}\p{N}]/gu) ?? [];
-const gap = /什么时候|什么地方|什么时间|什么颜色|什么|哪[里儿位个种天边处站]|多少|多[长高大久远重]|几[点时]|谁|哪|几|啥|怎么|如何/u;
+export const gap = /什么时候|什么地方|什么时间|什么颜色|什么|哪[里儿位个种天边处站]|多少|多[长高大久远重]|几[点时]|谁|哪|几|啥|怎么|如何/u;
 
 // Weighted longest common subsequence. Repeated letters cannot use the
 // same occurrence twice. These inputs are bounded, single sentences.

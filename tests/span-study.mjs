@@ -27,13 +27,15 @@ function load(key) {
 
 const select = spanSelector(createSearch(examples), trainReader(examples, load("examples")), examples);
 
-function batch() {
+function batch(additional) {
   const old = cases(false);
   const ids = new Set(old.map(item => item.sample.id));
   const queries = new Set(old.map(item => fingerprint(item.sample.query)));
   const training = new Set(Object.values(examples).flat(2).map(fingerprint));
+  const original = [...load("facts"), ...load("contexts")];
+  const selected = new Set(additional.length ? additional : original);
   const items = [];
-  for (const scene of [...load("facts"), ...load("contexts")]) {
+  for (const scene of [...original, ...additional]) {
     assert.equal(scene.notes.length, 4);
     assert.equal(scene.questions.length, 3);
     const notes = scene.notes.map((pair, i) => {
@@ -49,6 +51,7 @@ function batch() {
       assert.ok(!ids.has(id) && !queries.has(key) && !training.has(key), id);
       ids.add(id);
       queries.add(key);
+      if (!selected.has(scene)) continue;
       items.push({ sample: { id, query, notes }, scene: scene.id, axis: scene.axis, target, answer });
     }
   }
@@ -82,11 +85,24 @@ function validate(prediction, passages) {
   }
 }
 
-function seal(app, root, sample) {
+function seal(app, root, sample, compare) {
   const receipt = predict(app, sample, "independent", root);
   const passages = eligible(app.require("mind"), receipt.home, receipt.savedAt);
   assert.equal(passages.length, sample.notes.length);
   const prediction = select(fingerprint(sample.query), passages);
+  if (compare) {
+    for (const { shortlist, choices } of [prediction.full, ...prediction.hidden]) {
+      // Only disclose visible sentence strings. Retain the original reader
+      // outputs and immutable citations for the chosen indices.
+      const texts = shortlist.map(({ evidence, start, end }) =>
+        passages.find(p => same(p.evidence, evidence)).text.slice(start, end));
+      for (const [arm, index] of Object.entries(compare(sample.query, texts))) {
+        assert.ok(!Object.hasOwn(choices, arm));
+        assert.ok(index === null || (Number.isInteger(index) && index >= 0 && index < shortlist.length));
+        choices[arm] = index === null ? null : shortlist[index];
+      }
+    }
+  }
   validate(prediction, passages);
   return { receipt, prediction };
 }
@@ -186,13 +202,13 @@ export function diagnostic(rows) {
   return result;
 }
 
-export async function spanStudy() {
-  const items = batch();
+export async function spanStudy({ additional = [], compare } = {}) {
+  const items = batch(additional);
   using root = mkdtempDisposableSync(join(tmpdir(), "jianzhi-spans-"));
   const app = await startApplication();
   try {
     // Freeze every full and single-sentence omission run before grading.
-    const frozen = JSON.stringify(items.map(({ sample }) => seal(app, root.path, sample)));
+    const frozen = JSON.stringify(items.map(({ sample }) => seal(app, root.path, sample, compare)));
     return JSON.parse(frozen).map((run, i) => grade(app.require("shadow"), items[i], run));
   } finally {
     await app.dispose();

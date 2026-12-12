@@ -2,7 +2,7 @@
 // Both projections are learned from the same ordering of example categories.
 import { normalize } from "@jianzhi/protocol";
 
-function grams(text) {
+export function grams(text) {
   const terms = new Set();
   for (const word of normalize(text).match(/[\p{L}\p{N}]+/gu) ?? []) {
     const chars = [...word];
@@ -14,7 +14,7 @@ function grams(text) {
   return terms;
 }
 
-function counts(sets) {
+export function counts(sets) {
   const freq = new Map();
   for (const set of sets) {
     for (const term of set) freq.set(term, (freq.get(term) ?? 0) + 1);
