@@ -2,10 +2,10 @@ import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { initialConfig, loadConfig } from "@jianzhi/kernel";
-import { memorySchema } from "./schema.js";
+import { memorySchema, revisionTables } from "./schema.js";
 
 const applicationId = 0x4a5a4849; // JZHI
-const versions = [1, 3, 4, 5];
+const versions = [1, 3, ...Object.values(revisionTables)];
 
 function verify(db: DatabaseSync) {
   const id = db.prepare("PRAGMA application_id").get()?.application_id;
@@ -36,6 +36,11 @@ export function withMemory<T>(home: string, write: boolean, action: (db: Databas
       db.exec(memorySchema);
     }
     const result = action(db);
+    if (result instanceof Promise) {
+      // An async callback could reject after a partial write. Never commit its prefix.
+      void result.catch(() => {});
+      throw new Error("存储事务只接受同步回调。");
+    }
     db.exec("COMMIT");
     return result;
   } finally {

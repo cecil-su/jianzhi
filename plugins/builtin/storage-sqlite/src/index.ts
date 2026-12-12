@@ -1,9 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { defineComponent } from "@jianzhi/kernel";
-import type { Batch, ReadView, RevisionLog, Route, Storage } from "@jianzhi/protocol";
+import type { Batch, FocusRevision, ReadView, Revision, RevisionLog, Route, Storage, ThinkRun } from "@jianzhi/protocol";
 import { z } from "zod";
 import { initialize, status, withMemory } from "./database.js";
-import { focusSchema, mindSchema } from "./schema.js";
+import { revisionSchema, type RevisionTable, revisionTables } from "./schema.js";
 import { pairs } from "./search.js";
 
 const metadata = z.object({
@@ -83,40 +83,39 @@ function snapshot(db: DatabaseSync, route: Route, asOf: string | null) {
 }
 
 // The table is selected by the built-in service, never from user input.
-function revisionLog<R extends { id: string; version: number; savedAt: string }, T>(
-    table: "mind_revisions" | "focus_revisions", home: string, route: Route,
-    mode: "read" | "write", action: (view: RevisionLog<R>) => T) {
-  return withMemory(home, mode === "write", db => {
-    const now = new Date().toISOString();
-    const { streamId, view } = snapshot(db, route, now);
-    const position = find(db, route);
-    if (!position) throw new Error("经历流不可用。");
-    let schemaVersion = Number(db.prepare("PRAGMA user_version").get()?.user_version);
-    const legacy = schemaVersion < (table === "focus_revisions" ? 5 : 4);
-    const history = legacy ? [] : db.prepare(`SELECT topic,version,saved_at,content FROM ${table}
+function revisionLog<R extends { id: string; version: number; savedAt: string }>(
+    db: DatabaseSync, table: RevisionTable, route: Route, mode: "read" | "write") {
+  const now = new Date().toISOString();
+  const { streamId, view } = snapshot(db, route, now);
+  const position = find(db, route);
+  if (!position) throw new Error("经历流不可用。");
+  let schemaVersion = Number(db.prepare("PRAGMA user_version").get()?.user_version);
+
+  function load<T>(source: RevisionTable): T[] {
+    if (schemaVersion < revisionTables[source]) return [];
+    return db.prepare(`SELECT topic,version,saved_at,content FROM ${source}
       WHERE stream_id=? ORDER BY saved_at,rowid`).all(streamId).map(row => ({
         ...JSON.parse(String(row.content)), id: String(row.topic),
         version: Number(row.version), savedAt: String(row.saved_at),
       }));
-    return action({
-      ...view, position, now, history,
-      append({ id, version, savedAt, ...content }) {
-        if (mode !== "write" || savedAt !== now || (history.at(-1)?.savedAt ?? "") > now) {
-          throw new Error("历史只读或本地时钟回退，未保存。");
-        }
-        if (schemaVersion === 3) {
-          db.exec(mindSchema);
-          schemaVersion = 4;
-        }
-        if (schemaVersion === 4 && table === "focus_revisions") {
-          db.exec(focusSchema);
-          schemaVersion = 5;
-        }
-        db.prepare(`INSERT INTO ${table} VALUES(?,?,?,?,?)`)
-          .run(streamId, id, version, now, JSON.stringify(content));
-      },
-    });
-  });
+  }
+
+  const history = load<R>(table);
+  const log: RevisionLog<R> = {
+    ...view, position, now, history,
+    append({ id, version, savedAt, ...content }) {
+      if (mode !== "write" || savedAt !== now || (history.at(-1)?.savedAt ?? "") > now) {
+        throw new Error("历史只读或本地时钟回退，未保存。");
+      }
+      if (schemaVersion < revisionTables[table]) {
+        db.exec(revisionSchema(schemaVersion, table));
+        schemaVersion = revisionTables[table];
+      }
+      db.prepare(`INSERT INTO ${table} VALUES(?,?,?,?,?)`)
+        .run(streamId, id, version, now, JSON.stringify(content));
+    },
+  };
+  return { log, load };
 }
 
 const storage: Storage = {
@@ -139,10 +138,19 @@ const storage: Storage = {
     return withMemory(home, false, db => select(snapshot(db, route, asOf).view));
   },
   journal(home, route, mode, action) {
-    return revisionLog("mind_revisions", home, route, mode, action);
+    return withMemory(home, mode === "write", db =>
+      action(revisionLog<Revision>(db, "mind_revisions", route, mode).log));
   },
   focusLog(home, route, mode, action) {
-    return revisionLog("focus_revisions", home, route, mode, action);
+    return withMemory(home, mode === "write", db =>
+      action(revisionLog<FocusRevision>(db, "focus_revisions", route, mode).log));
+  },
+  research(home, route, mode, action) {
+    return withMemory(home, mode === "write", db => {
+      // Keep permission state, evidence, and run reservations on one SQLite snapshot.
+      const { log: { history: runs, ...view }, load } = revisionLog<ThinkRun>(db, "think_runs", route, mode);
+      return action({ ...view, runs, focuses: load<FocusRevision>("focus_revisions") });
+    });
   },
 };
 

@@ -1,4 +1,4 @@
-import type { Focus, Memory, Mind, Retrieval, Storage } from "@jianzhi/protocol";
+import type { Focus, Memory, Mind, Retrieval, Storage, Thinking } from "@jianzhi/protocol";
 import { type Component, Context } from "cordis";
 
 export { defineComponent } from "cordis";
@@ -6,7 +6,7 @@ export { ask, syncSource } from "./bridge.js";
 export { dataHome, initialConfig, loadConfig } from "./config.js";
 export { checkPlugin, inspectPlugin, installPlugin, listPlugins, setEnabled, uninstallPlugin } from "./plugins.js";
 
-type Services = { focus: Focus; mind: Mind; storage: Storage; memory: Memory; retrieval: Retrieval };
+type Services = { thinking: Thinking; focus: Focus; mind: Mind; storage: Storage; memory: Memory; retrieval: Retrieval };
 declare module "cordis" {
   interface Context extends Services {}
 }
@@ -49,6 +49,7 @@ export async function startRuntime(components: readonly Builtin[]): Promise<Runt
           case "memory.remember": return !!ctx.get("memory");
           case "retrieval.recall": return !!ctx.get("retrieval");
           case "mind.check": return !!ctx.get("mind");
+          case "thinking.run": return !!ctx.get("thinking");
           case "focus.show": return !!ctx.get("focus") && !!ctx.get("storage")?.focusLog;
           default: return false;
         }

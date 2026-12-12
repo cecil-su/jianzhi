@@ -24,6 +24,7 @@
     "@jianzhi/memory": "0.1.0-dev.0",
     "@jianzhi/mind": "0.1.0-dev.0",
     "@jianzhi/focus": "0.1.0-dev.0",
+    "@jianzhi/thinking": "0.1.0-dev.0",
     "@jianzhi/retrieval": "0.1.0-dev.0"
   },
   "devDependencies": {

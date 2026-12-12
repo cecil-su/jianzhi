@@ -1,3 +1,4 @@
+import type { ResearchView } from "./thinking.js";
 import type { FocusRevision } from "./focus.js";
 import type { Journal, RevisionLog } from "./mind.js";
 import { z } from "zod";
@@ -63,6 +64,7 @@ export interface ReadView {
 }
 
 export interface Storage {
+  research?<T>(home: string, route: Route, mode: "read" | "write", action: (view: ResearchView) => T): T;
   focusLog?<T>(home: string, route: Route, mode: "read" | "write", action: (view: RevisionLog<FocusRevision>) => T): T;
   journal?<T>(home: string, route: Route, mode: "read" | "write", action: (view: Journal) => T): T;
   initialize(home: string): Health & { created: boolean };
@@ -92,3 +94,5 @@ export interface Retrieval {
 export type { Citation, Candidate, Checked, Extraction, ExtractionPolicy, Extractor, Feedback, Journal, Mind, Review, Revision, RevisionLog } from "./mind.js";
 
 export type { Focus, FocusChange, FocusItem, FocusNotice, FocusRevision, FocusSpec, Pointer } from "./focus.js";
+
+export type { Investigation, Investigator, Proposal, ResearchView, Thinking, ThinkPolicy, ThinkRequest, ThinkRun } from "./thinking.js";

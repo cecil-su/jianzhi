@@ -41,8 +41,13 @@ export const memorySchema = `
 `;
 
 // Lazy upgrade. Read-only access and M1 writes keep v3 intact.
-function revisions(table: "mind_revisions" | "focus_revisions", version: 4 | 5) {
-  return `
+export const revisionTables = { mind_revisions: 4, focus_revisions: 5, think_runs: 6 } as const;
+export type RevisionTable = keyof typeof revisionTables;
+
+export function revisionSchema(from: number, target: RevisionTable) {
+  return Object.entries(revisionTables)
+    .filter(([, version]) => from < version && version <= revisionTables[target])
+    .map(([table, version]) => `
   CREATE TABLE ${table} (
     stream_id INTEGER NOT NULL REFERENCES streams(id),
     topic TEXT NOT NULL,
@@ -53,8 +58,5 @@ function revisions(table: "mind_revisions" | "focus_revisions", version: 4 | 5) 
   ) STRICT;
   INSERT INTO schema_migrations VALUES (${version}, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
   PRAGMA user_version = ${version};
-`;
+`).join("");
 }
-
-export const mindSchema = revisions("mind_revisions", 4);
-export const focusSchema = revisions("focus_revisions", 5);
