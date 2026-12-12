@@ -26,7 +26,7 @@ function read(group) {
 export const examples = read("examples");
 const search = createSearch(examples);
 
-function cases(regressionOnly) {
+export function cases(regressionOnly) {
   const batch = fixtures(false).map(({ sample, outcome }) => ({ group: "regression", sample, outcome }));
   const ids = new Set(batch.map(r => r.sample.id));
   const queries = new Set(batch.map(r => fingerprint(r.sample.query)));
