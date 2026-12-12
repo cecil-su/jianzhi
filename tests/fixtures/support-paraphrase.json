@@ -1,0 +1,236 @@
+[
+  {
+    "id": "para01",
+    "notes": [
+      { "ref": "n1", "text": "妈的老花镜换了对软鼻托。", "confirm": "c1" },
+      { "ref": "n2", "text": "书房的台灯得拧两下才亮。", "confirm": "c2" },
+      { "ref": "n3", "text": "我的太阳镜放在玄关那个藤筐里。", "confirm": "c3" },
+      { "ref": "n4", "text": "妈看小字用的那副眼镜，我收进餐边柜最上面的抽屉了。", "confirm": "c4" },
+      { "ref": "n5", "text": "给妈买的拖鞋挑了灰色。", "confirm": "c5" }
+    ],
+    "query": "我妈的老花镜搁哪儿了？",
+    "outcome": { "ref": "n4", "sequence": 4 },
+    "related": [1, 4]
+  },
+  {
+    "id": "para02",
+    "notes": [
+      { "ref": "n1", "text": "烘焙班的围裙由老师统一发。", "confirm": "c1" },
+      { "ref": "n2", "text": "陶艺体验课每个人能做两个杯子。", "confirm": "c2" },
+      { "ref": "n3", "text": "家里洗碗用的手套该换了。", "confirm": "c3" },
+      { "ref": "n4", "text": "旧报纸拿去垫猫砂盆了。", "confirm": "c4" },
+      { "ref": "n5", "text": "这次陶艺体验课的陶泥和釉料都含在学费里。", "confirm": "c5" }
+    ],
+    "query": "去上那节捏陶的体验课，围裙得自己带吗？",
+    "outcome": "silent",
+    "related": [2, 5]
+  },
+  {
+    "id": "para03",
+    "notes": [
+      { "ref": "n1", "text": "我的行李箱把手上拴了根蓝绳。", "confirm": "c1" },
+      { "ref": "n2", "text": "小满在园里午睡用的被子每周五带回家洗。", "confirm": "c2" },
+      { "ref": "n3", "text": "给小满的书包挂了个毛线小兔。", "confirm": "c3" },
+      { "ref": "n4", "text": "客卧床垫换成了硬一点的。", "confirm": "c4" },
+      { "ref": "n5", "text": "怕拿混，我在小满的幼儿园午睡被上缝了条橙色的小鱼。", "confirm": "c5" }
+    ],
+    "query": "小满在园里午睡那床被子，靠啥记号能认出来？",
+    "outcome": { "ref": "n5", "sequence": 5 },
+    "related": [2, 5]
+  },
+  {
+    "id": "para04",
+    "notes": [
+      { "ref": "n1", "text": "我给家里的扫地机器人取名叫皮蛋。", "confirm": "c1" },
+      { "ref": "n2", "text": "客厅的空气净化器刚换过滤芯。", "confirm": "c2" },
+      { "ref": "n3", "text": "书架上的仙人球我管它叫团子。", "confirm": "c3" },
+      { "ref": "n4", "text": "楼道的声控灯修好了。", "confirm": "c4" },
+      { "ref": "n5", "text": "扫地机的边刷换了一对。", "confirm": "c5" }
+    ],
+    "query": "咱家那台扫地机起了个啥名儿？",
+    "outcome": { "ref": "n1", "sequence": 1 },
+    "related": [1, 5]
+  },
+  {
+    "id": "para05",
+    "notes": [
+      { "ref": "n1", "text": "食堂饭卡丢了可以到一楼服务台补办。", "confirm": "c1" },
+      { "ref": "n2", "text": "健身房补卡收二十块钱。", "confirm": "c2" },
+      { "ref": "n3", "text": "食堂饭卡也能在楼下小卖部刷。", "confirm": "c3" },
+      { "ref": "n4", "text": "午休去操场走两圈挺舒服。", "confirm": "c4" },
+      { "ref": "n5", "text": "打印店复印一张收两毛。", "confirm": "c5" }
+    ],
+    "query": "食堂买饭那张卡掉了，补一张要花多少？",
+    "outcome": "silent",
+    "related": [1, 3]
+  },
+  {
+    "id": "para06",
+    "notes": [
+      { "ref": "n1", "text": "我做柠檬茶一般放蜂蜜。", "confirm": "c1" },
+      { "ref": "n2", "text": "家里那只大汤勺是竹子的。", "confirm": "c2" },
+      { "ref": "n3", "text": "上次那锅南瓜浓汤是用枫糖浆调的甜味。", "confirm": "c3" },
+      { "ref": "n4", "text": "我上回做南瓜汤用的是小砂锅。", "confirm": "c4" },
+      { "ref": "n5", "text": "姐送的草莓分给邻居了。", "confirm": "c5" }
+    ],
+    "query": "上回做南瓜汤，我加了啥让它变甜的？",
+    "outcome": { "ref": "n3", "sequence": 3 },
+    "related": [3, 4]
+  },
+  {
+    "id": "para07",
+    "notes": [
+      { "ref": "n1", "text": "小区的快递可以请邻居代收。", "confirm": "c1" },
+      { "ref": "n2", "text": "这回团购的橙子每箱五斤。", "confirm": "c2" },
+      { "ref": "n3", "text": "奶站换瓶子要带旧瓶。", "confirm": "c3" },
+      { "ref": "n4", "text": "团购的橙子到北门报接龙序号取货。", "confirm": "c4" },
+      { "ref": "n5", "text": "奶奶爱吃甜一点的柚子。", "confirm": "c5" }
+    ],
+    "query": "团购那箱橙子能不能让邻居替我领？",
+    "outcome": "silent",
+    "related": [2, 4]
+  },
+  {
+    "id": "para08",
+    "notes": [
+      { "ref": "n1", "text": "这次出门的车票是阿俊帮我买的。", "confirm": "c1" },
+      { "ref": "n2", "text": "说好了我不在家的这几天由楼下的阿琴给阳台的花浇水。", "confirm": "c2" },
+      { "ref": "n3", "text": "阳台上的花每隔三天浇一回就够了。", "confirm": "c3" },
+      { "ref": "n4", "text": "后院的水龙头有点漏。", "confirm": "c4" },
+      { "ref": "n5", "text": "姑姑答应帮忙喂鱼。", "confirm": "c5" }
+    ],
+    "query": "我出门那几天，约好了谁来给阳台上的花浇水？",
+    "outcome": { "ref": "n2", "sequence": 2 },
+    "related": [2, 3]
+  },
+  {
+    "id": "para09",
+    "notes": [
+      { "ref": "n1", "text": "我的旧毛衣是姨妈手织的。", "confirm": "c1" },
+      { "ref": "n2", "text": "衣柜里那条红围巾打算送给表妹。", "confirm": "c2" },
+      { "ref": "n3", "text": "洗衣机的滤网清过了。", "confirm": "c3" },
+      { "ref": "n4", "text": "我把那件旧毛衣破了的袖口补好了。", "confirm": "c4" },
+      { "ref": "n5", "text": "缝衣针都插在小布包上。", "confirm": "c5" }
+    ],
+    "query": "我那件旧毛衣……哎，我刚想问啥来着？",
+    "outcome": "unknown",
+    "related": [1, 4]
+  },
+  {
+    "id": "para10",
+    "notes": [
+      { "ref": "n1", "text": "外婆过寿那只蛋糕，我给店里留的题字是“岁岁欢喜”。", "confirm": "c1" },
+      { "ref": "n2", "text": "给爷爷的贺卡上写了“福寿安康”。", "confirm": "c2" },
+      { "ref": "n3", "text": "外婆家的门铃坏了，到了得敲门。", "confirm": "c3" },
+      { "ref": "n4", "text": "订给外婆的生日蛋糕选了芒果夹心。", "confirm": "c4" },
+      { "ref": "n5", "text": "隔壁甜品店周一休息。", "confirm": "c5" }
+    ],
+    "query": "给外婆订的生日蛋糕，上面要写哪几个字来着？",
+    "outcome": { "ref": "n1", "sequence": 1 },
+    "related": [1, 4]
+  },
+  {
+    "id": "para11",
+    "notes": [
+      { "ref": "n1", "text": "我的折叠车收起来能放进汽车后备箱。", "confirm": "c1" },
+      { "ref": "n2", "text": "这次订的民宿能寄存自行车。", "confirm": "c2" },
+      { "ref": "n3", "text": "去青螺岛的渡轮从东码头出发。", "confirm": "c3" },
+      { "ref": "n4", "text": "海边租的遮阳伞要交押金。", "confirm": "c4" },
+      { "ref": "n5", "text": "青螺岛那趟船的票已经买了往返的。", "confirm": "c5" }
+    ],
+    "query": "去青螺岛那班船让带折叠自行车上去吗？",
+    "outcome": "silent",
+    "related": [3, 5]
+  },
+  {
+    "id": "para12",
+    "notes": [
+      { "ref": "n1", "text": "夜跑小队人齐了先一起拉伸。", "confirm": "c1" },
+      { "ref": "n2", "text": "周末骑行约在南桥底下见。", "confirm": "c2" },
+      { "ref": "n3", "text": "河边步道的路灯修好了。", "confirm": "c3" },
+      { "ref": "n4", "text": "我们这帮晚上跑步的人约定在老邮局门口集合。", "confirm": "c4" },
+      { "ref": "n5", "text": "买跑鞋的时候我选了宽楦的。", "confirm": "c5" }
+    ],
+    "query": "咱们夜跑小队出发前都在哪儿碰头啊？",
+    "outcome": { "ref": "n4", "sequence": 4 },
+    "related": [1, 4]
+  },
+  {
+    "id": "para13",
+    "notes": [
+      { "ref": "n1", "text": "姐姐弹钢琴最先学的是《小星星》。", "confirm": "c1" },
+      { "ref": "n2", "text": "爸爸练口琴，第一首能从头到尾吹下来的曲子是《小白船》。", "confirm": "c2" },
+      { "ref": "n3", "text": "给爸买的谱架可以调高低。", "confirm": "c3" },
+      { "ref": "n4", "text": "楼下合唱团在排《送别》。", "confirm": "c4" },
+      { "ref": "n5", "text": "爸学吹口琴是跟着舅舅练的。", "confirm": "c5" }
+    ],
+    "query": "爸吹口琴头一个学会的是哪首曲子？",
+    "outcome": { "ref": "n2", "sequence": 2 },
+    "related": [2, 5]
+  },
+  {
+    "id": "para14",
+    "notes": [
+      { "ref": "n1", "text": "租的那块菜地按年续租。", "confirm": "c1" },
+      { "ref": "n2", "text": "村口的苗圃有桃树苗卖。", "confirm": "c2" },
+      { "ref": "n3", "text": "小区公共花坛不许住户私自栽树。", "confirm": "c3" },
+      { "ref": "n4", "text": "爸打算把院子里的枣树修一修。", "confirm": "c4" },
+      { "ref": "n5", "text": "我租的菜园地块不能搭棚子。", "confirm": "c5" }
+    ],
+    "query": "我租的那块菜地，按规定能种果树吗？",
+    "outcome": "silent",
+    "related": [1, 5]
+  },
+  {
+    "id": "para15",
+    "notes": [
+      { "ref": "n1", "text": "卧室那台风扇不转是电机坏了。", "confirm": "c1" },
+      { "ref": "n2", "text": "牛仔裤脚留长了一指。", "confirm": "c2" },
+      { "ref": "n3", "text": "家里的缝纫机上次是请李师傅来修的。", "confirm": "c3" },
+      { "ref": "n4", "text": "我把线轴按颜色分了盒。", "confirm": "c4" },
+      { "ref": "n5", "text": "师傅查了，家里缝纫机上回停转是因为传动带断了。", "confirm": "c5" }
+    ],
+    "query": "咱家缝纫机上回罢工是啥毛病？",
+    "outcome": { "ref": "n5", "sequence": 5 },
+    "related": [3, 5]
+  },
+  {
+    "id": "para16",
+    "notes": [
+      { "ref": "n1", "text": "搬家那天猫在临时住的地方吃了半罐主食罐头。", "confirm": "c1" },
+      { "ref": "n2", "text": "阿楠开车帮我搬了两趟书。", "confirm": "c2" },
+      { "ref": "n3", "text": "搬去新家的那天，表哥替我看了一整天的猫。", "confirm": "c3" },
+      { "ref": "n4", "text": "客厅放猫爬架的位置量过了。", "confirm": "c4" },
+      { "ref": "n5", "text": "隔壁小顾养了两只兔子。", "confirm": "c5" }
+    ],
+    "query": "搬家那天我家猫托谁照看了？",
+    "outcome": { "ref": "n3", "sequence": 3 },
+    "related": [1, 3]
+  },
+  {
+    "id": "para17",
+    "notes": [
+      { "ref": "n1", "text": "班里的合影洗了三十张。", "confirm": "c1" },
+      { "ref": "n2", "text": "毕业纪念册封面用了全班的手绘头像。", "confirm": "c2" },
+      { "ref": "n3", "text": "咱们的毕业纪念册已经印好交给班长了。", "confirm": "c3" },
+      { "ref": "n4", "text": "校庆特刊首批印了两百本。", "confirm": "c4" },
+      { "ref": "n5", "text": "我借的漫画书都还给同桌了。", "confirm": "c5" }
+    ],
+    "query": "咱们那本毕业纪念册最后一共印出来多少本？",
+    "outcome": "silent",
+    "related": [2, 3]
+  },
+  {
+    "id": "para18",
+    "notes": [
+      { "ref": "n1", "text": "我妹学游泳从仰泳开始。", "confirm": "c1" },
+      { "ref": "n2", "text": "我游泳入门学的是蛙泳。", "confirm": "c2" },
+      { "ref": "n3", "text": "学校泳池的储物柜要自备锁。", "confirm": "c3" },
+      { "ref": "n4", "text": "我最开始学游泳的地方是工人体育馆。", "confirm": "c4" },
+      { "ref": "n5", "text": "我打羽毛球习惯用左手。", "confirm": "c5" }
+    ],
+    "query": "我刚下水学游泳那会儿，先练的是哪种泳姿？",
+    "outcome": { "ref": "n2", "sequence": 2 },
+    "related": [2, 4]
+  }
+]
