@@ -39,3 +39,17 @@ export const memorySchema = `
   INSERT INTO schema_migrations VALUES (3, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
   PRAGMA user_version = 3;
 `;
+
+// Lazy upgrade. Read-only access and M1 writes keep v3 intact.
+export const mindSchema = `
+  CREATE TABLE mind_revisions (
+    stream_id INTEGER NOT NULL REFERENCES streams(id),
+    topic TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK(version>0),
+    saved_at TEXT NOT NULL,
+    content TEXT NOT NULL CHECK(json_valid(content)),
+    PRIMARY KEY(stream_id,topic,version)
+  ) STRICT;
+  INSERT INTO schema_migrations VALUES (4, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+  PRAGMA user_version = 4;
+`;

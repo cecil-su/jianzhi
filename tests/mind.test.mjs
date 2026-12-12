@@ -1,5 +1,6 @@
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -63,4 +64,46 @@ test("external tags confer no identity; local learning and source availability b
   sync();
   assert.throws(() => mind.check(home, stream, claim));
   assert.throws(() => mind.check(home, stream, { ...claim, evidence: { ...evidence, sequence: 3, eventKey: "three" } }));
+});
+
+test("lazy v3 upgrade, idempotent save, time replay, conflict and compensating restore", async t => {
+  const { home, runtime, storage, mind, observe } = await fixture(t);
+  const note = observe("meal", "周末想自己做饭");
+  const save = (v, input) => mind.save(home, route, "cook", v, input);
+  const past = mind.history(home, route);
+  assert.deepEqual(past, []);
+  assert.throws(() => save(1, note));
+  assert.equal(storage.status(home).schemaVersion, 3);
+  const one = save(0, note);
+  assert.equal(storage.status(home, { check: true }).schemaVersion, 4);
+  assert.deepEqual(save(0, note), one);
+  assert.equal(runtime.require("retrieval").recall(home, route, "周末").records[0].body, note.text);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const next = observe("meal2", "周末想骑车");
+  const two = save(1, next);
+  assert.throws(() => save(1, note), /版本冲突/);
+  assert.deepEqual(mind.history(home, route, one.savedAt), [one]);
+  const three = mind.restore(home, route, "cook", 2, 1);
+  assert.equal(three.restoredFrom, 1);
+  assert.equal(three.text, note.text);
+  assert.deepEqual(mind.history(home, route), [one, two, three]);
+  assert.throws(() => mind.restore(home, route, "cook", 3, 99));
+});
+
+test("a failed first commit rolls back schema and history; future database stays byte-identical", async t => {
+  const { home, storage, mind, observe } = await fixture(t);
+  const note = observe("x", "测试");
+  assert.throws(() => storage.journal(home, route, "write", view => {
+    view.append({ ...note, id: "x", version: 1, savedAt: view.now });
+    throw new Error("after insert");
+  }), /after insert/);
+  assert.equal(storage.status(home).schemaVersion, 3);
+  assert.deepEqual(mind.history(home, route), []);
+  const file = join(home, "jianzhi.db");
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA user_version=99");
+  db.close();
+  const bytes = readFileSync(file);
+  assert.throws(() => mind.save(home, route, "x", 0, note));
+  assert.deepEqual(readFileSync(file), bytes);
 });

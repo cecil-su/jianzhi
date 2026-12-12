@@ -1,3 +1,4 @@
+import type { Journal } from "./mind.js";
 import { z } from "zod";
 
 export { type Capability, capabilitySchema, type Manifest, manifestSchema, pluginId } from "./plugin.js";
@@ -61,6 +62,7 @@ export interface ReadView {
 }
 
 export interface Storage {
+  journal?<T>(home: string, route: Route, mode: "read" | "write", action: (view: Journal) => T): T;
   initialize(home: string): Health & { created: boolean };
   status(home: string, options?: { check?: boolean }): Health;
   cursor(home: string, route: Route): Position | null;
@@ -85,4 +87,4 @@ export interface Retrieval {
   recall(home: string, route: Route, query: string, at?: string, isRef?: boolean): RecallResult;
 }
 
-export type { Citation, Candidate, Checked, Mind } from "./mind.js";
+export type { Citation, Candidate, Checked, Journal, Mind, Revision } from "./mind.js";

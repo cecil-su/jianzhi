@@ -1,4 +1,4 @@
-import type { Route } from "./index.js";
+import type { ReadView, Route } from "./index.js";
 
 export type Citation = Route & {
   instance: string;
@@ -21,5 +21,21 @@ export type Checked = Candidate & {
 };
 
 export interface Mind {
+  save(home: string, route: Route, id: string, expected: number, input: unknown): Revision;
+  restore(home: string, route: Route, id: string, expected: number, version: number): Revision;
+  history(home: string, route: Route, at?: string): Revision[];
   check(home: string, route: Route, candidate: unknown, at?: string): Checked;
+}
+
+export type Revision = Checked & {
+  id: string;
+  version: number;
+  savedAt: string;
+  restoredFrom?: number;
+};
+
+export interface Journal extends ReadView {
+  now: string;
+  history: Revision[]; // chronological, scoped to one stream
+  append(revision: Revision): void;
 }
