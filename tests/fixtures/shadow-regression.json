@@ -1,0 +1,56 @@
+[
+  {
+    "id": "meal",
+    "notes": [
+      { "ref": "home", "text": "周末自己做饭", "confirm": "diet" },
+      { "ref": "team", "text": "周末项目订餐" }
+    ],
+    "query": "周末",
+    "outcome": { "ref": "home", "sequence": 1 }
+  },
+  {
+    "id": "change",
+    "notes": [
+      { "ref": "first", "text": "以前周六下厨", "confirm": "cook" },
+      { "ref": "update", "text": "现在只在周日做饭", "confirm": "cook" }
+    ],
+    "query": "周六下厨",
+    "outcome": "silent"
+  },
+  {
+    "id": "corrected",
+    "notes": [
+      { "ref": "plan", "text": "排练在周五", "confirm": "rehearse" },
+      { "ref": "plan", "text": "排练改在周三", "confirm": "rehearse" }
+    ],
+    "query": "排练",
+    "outcome": { "ref": "plan", "sequence": 2 }
+  },
+  {
+    "id": "unconfirmed",
+    "notes": [{ "ref": "receipt", "text": "试验结束，已收到恢复回执" }],
+    "query": "恢复回执",
+    "outcome": { "ref": "receipt", "sequence": 1 }
+  },
+  {
+    "id": "ambiguous",
+    "notes": [
+      { "ref": "intro", "text": "旅游照片存放在相册", "confirm": "vacation" },
+      { "ref": "work", "text": "项目照片存放在工作目录", "confirm": "project" }
+    ],
+    "query": "照片存放",
+    "outcome": "silent"
+  },
+  {
+    "id": "absent",
+    "notes": [{ "ref": "seed", "text": "薄荷已经发芽" }],
+    "query": "付款时间",
+    "outcome": "silent"
+  },
+  {
+    "id": "unclear",
+    "notes": [{ "ref": "timing", "text": "批量处理等待 15 分钟" }],
+    "query": "等待",
+    "outcome": "unknown"
+  }
+]

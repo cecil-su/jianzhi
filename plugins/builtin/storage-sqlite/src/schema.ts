@@ -41,10 +41,12 @@ export const memorySchema = `
 `;
 
 // Lazy upgrade. Read-only access and M1 writes keep v3 intact.
-export const revisionTables = { mind_revisions: 4, focus_revisions: 5, think_runs: 6 } as const;
+export const revisionTables = { mind_revisions: 4, focus_revisions: 5, think_runs: 6, shadow_revisions: 8 } as const;
 export type RevisionTable = keyof typeof revisionTables;
 
 export function revisionSchema(from: number, target: RevisionTable) {
+  // Privacy v7 creates a per-database identity and must run before v8.
+  if (from < 7 && target === "shadow_revisions") throw new Error("影子评估需要先初始化排除记录。");
   return Object.entries(revisionTables)
     .filter(([, version]) => from < version && version <= revisionTables[target])
     .map(([table, version]) => `

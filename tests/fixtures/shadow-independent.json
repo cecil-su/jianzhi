@@ -1,0 +1,73 @@
+[
+  {
+    "id": "books",
+    "notes": [
+      { "ref": "desk", "text": "我借的乐谱放在书桌左边第二个抽屉。" },
+      { "ref": "shelf", "text": "书架最上层放的是旧杂志。" }
+    ],
+    "query": "借的乐谱放在哪",
+    "outcome": { "ref": "desk", "sequence": 1 }
+  },
+  {
+    "id": "commute",
+    "notes": [
+      { "ref": "before", "text": "我习惯坐地铁去新办公室。", "confirm": "travel" },
+      { "ref": "change", "text": "从搬家那天起，我上班都改骑自行车了。", "confirm": "travel" },
+      { "ref": "map", "text": "展会指南需要附上地铁线路图。" }
+    ],
+    "query": "现在的通勤方式",
+    "outcome": { "ref": "change", "sequence": 2 }
+  },
+  {
+    "id": "caption",
+    "notes": [
+      { "ref": "films", "text": "我看外语电影时习惯打开双语字幕。", "confirm": "subtitles" },
+      { "ref": "work", "text": "演示视频的字幕已交给校对人员。" }
+    ],
+    "query": "我的字幕偏好",
+    "outcome": { "ref": "films", "sequence": 1 }
+  },
+  {
+    "id": "rehearsal",
+    "notes": [
+      { "ref": "venue", "text": "合唱团排练地点暂定东楼小礼堂。" },
+      { "ref": "venue", "text": "小礼堂装修，本月合唱团改在西楼琴房排练。" }
+    ],
+    "query": "本月合唱团排练地点",
+    "outcome": { "ref": "venue", "sequence": 2 }
+  },
+  {
+    "id": "intro",
+    "notes": [
+      { "ref": "bio", "text": "我写自我介绍时喜欢先讲一个小故事。", "confirm": "writing" }
+    ],
+    "query": "自我介绍这个词有几个字",
+    "outcome": "silent"
+  },
+  {
+    "id": "repair",
+    "notes": [
+      { "ref": "lamp", "text": "玄关的灯泡上周已经更换。" }
+    ],
+    "query": "洗衣机保修期限",
+    "outcome": "silent"
+  },
+  {
+    "id": "print",
+    "notes": [
+      { "ref": "paper", "text": "我自己的讲义一律双面打印。", "confirm": "handout" },
+      { "ref": "visitor", "text": "访客须知要求单面打印，放在前台。" }
+    ],
+    "query": "讲义",
+    "outcome": { "ref": "paper", "sequence": 1 }
+  },
+  {
+    "id": "pickup",
+    "notes": [
+      { "ref": "north", "text": "北门的接驳车可能会提前发车。" },
+      { "ref": "south", "text": "南门有另一班接驳车，等同行人确定集合点。" }
+    ],
+    "query": "接驳车集合点",
+    "outcome": "unknown"
+  }
+]

@@ -6,7 +6,7 @@ import { verifyPolicy } from "./policy.js";
 import { memorySchema, revisionTables } from "./schema.js";
 
 const applicationId = 0x4a5a4849; // JZHI
-const versions = [1, 3, ...Object.values(revisionTables), 7];
+const versions = [1, 3, ...Object.values(revisionTables), 7].sort((a, b) => a - b);
 
 export function verify(db: DatabaseSync, mode: "live" | "snapshot" = "live") {
   const id = db.prepare("PRAGMA application_id").get()?.application_id;
@@ -23,7 +23,7 @@ export function verify(db: DatabaseSync, mode: "live" | "snapshot" = "live") {
       rows.some((row, i) => row.version !== versions[i] || typeof row.applied_at !== "string")) {
     throw new Error("数据库缺少有效迁移记录。");
   }
-  if (version === 7) verifyPolicy(db, mode);
+  if (version >= 7) verifyPolicy(db, mode);
   return { schemaVersion: version, initializedAt };
 }
 

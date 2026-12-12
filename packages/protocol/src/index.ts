@@ -1,3 +1,4 @@
+import type { ShadowView } from "./shadow.js";
 import type { ResearchView } from "./thinking.js";
 import type { FocusRevision } from "./focus.js";
 import type { Journal, RevisionLog } from "./mind.js";
@@ -65,6 +66,7 @@ export interface ReadView {
 
 export interface Storage {
   readonly privacy?: Privacy;
+  shadow?<T>(home: string, route: Route, mode: "read" | "write", action: (view: ShadowView) => T): T;
   research?<T>(home: string, route: Route, mode: "read" | "write", action: (view: ResearchView) => T): T;
   focusLog?<T>(home: string, route: Route, mode: "read" | "write", action: (view: RevisionLog<FocusRevision>) => T): T;
   journal?<T>(home: string, route: Route, mode: "read" | "write", action: (view: Journal) => T): T;
@@ -98,7 +100,7 @@ export type { Focus, FocusChange, FocusItem, FocusNotice, FocusRevision, FocusSp
 
 export type { Investigation, Investigator, Proposal, ResearchView, Thinking, ThinkPolicy, ThinkReport, ThinkRequest, ThinkRun } from "./thinking.js";
 
-export type PrivacyCounts = { records: number; mind: number; focus: number; thinking: number };
+export type PrivacyCounts = { records: number; mind: number; focus: number; thinking: number; shadow?: number };
 
 // The storage owner enforces exclusions for every access to the stream.
 // Snapshots contain no configuration, executable programs or plugin grants.
@@ -109,3 +111,6 @@ export interface Privacy {
   backup(home: string, file: string): { digest: string };
   restore(home: string, file: string, target: string): { restored: true; isolatedFocuses: number };
 }
+
+export type { Shadow, ShadowChoice, ShadowGrade, ShadowGrant, ShadowMetric, ShadowOutcome, ShadowReceipt,
+  ShadowReport, ShadowResult, ShadowRevision, ShadowView, Split } from "./shadow.js";

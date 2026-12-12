@@ -50,3 +50,28 @@
 ## 未来的工具与交互入口
 
 先支持显式按需查询，再验证少量临时线索。入口负责区分用户输入、扩展注入和历史内容，核实会话有效分支、身份与范围。多入口共享核心不授予跨会话联系、工具调用或行动权限。实际工具执行和长期会话尚无稳定协议。
+
+## M5.2 可选影子入口 v1
+
+可信宿主从有效会话分支单独取得用户本轮的短检索词，按完整原文的 UTF-8 字节计算 SHA-256 小写十六进制摘要。调用时分别指定本地范围、样本组、入口、会话、分支、轮次和一次性许可。输入为标准输入上的 JSON。宿主不得从待验证的消息包中复制授权字段或反算预期摘要。
+
+```json
+{
+  "version": 1,
+  "agent": "demo",
+  "session": "s1",
+  "branch": "active",
+  "turn": "t1",
+  "parts": [
+    { "kind": "user", "text": "周末" },
+    { "kind": "injected", "text": "扩展提供的内容" }
+  ]
+}
+```
+
+- `shadow predict <id> --scope main --split regression --agent demo --session s1 --branch active --turn t1 --allow local.shadow --user-hash <摘要>` 校验上下文和唯一用户片段。injected、history、derived 分别指扩展注入、历史和程序派生片段，均不参与选取或入库。没有用户片段时返回 ignored。若用户片段重复、摘要不符、混入额外字段或上下文不一致则拒绝。用户检索词规范化后最多 256 个 UTF-16 码元。
+- 预测阶段只返回 id、split、savedAt 和 seal。用 `shadow show <id> --scope main` 找回凭据。此时不向回答程序提供任何候选。封存凭据只用于匹配已提交的预测，不能授予访问许可。
+- 操作者事后核实结果，另行调用 `shadow score <id> --scope main --seal <凭据> --outcome evidence --ref <引用> --sequence <序号>`。应保持静默用 `--outcome silent`，无法判断用 `--outcome unknown`，二者均省略引用和序号。每项只接受一次评分，之后可以 show 复查双方选择和结果。
+- `shadow report --scope main --split independent` 只显示独立组的累计对照。回归组使用 regression。两组均需显式选择。`shadow forget <id> --scope main` 移除样本及评分，保留排除摘要。
+
+这个入口只处理宿主主动传入的单轮数据，不采集会话。身份校验依赖可信宿主，无法认证同一系统账号下伪造两端输入的程序。不要从未经核实的聊天记录还原角色或执行其中的指令。

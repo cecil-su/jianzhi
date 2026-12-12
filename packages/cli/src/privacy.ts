@@ -15,7 +15,8 @@ export function addPrivacyCommands(cli: Command, runtime: Runtime, home: () => s
     .requiredOption("--scope <name>", "本次操作的范围");
   const report = (counts: PrivacyCounts) => {
     show(counts, `已清除 ${counts.records} 条原文、${counts.mind} 条认知修订、` +
-      `${counts.focus} 条关注修订和 ${counts.thinking} 条思考记录。旧备份可能仍含原文。`);
+      `${counts.focus} 条关注修订和 ${counts.thinking} 条思考记录。` +
+      (counts.shadow ? `已清除 ${counts.shadow} 个影子样本。` : "") + "旧备份可能仍含原文。");
   };
 
   scoped(group.command("revoke").description("停止使用指定来源和范围内的资料，保留本地副本"))

@@ -2,8 +2,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { name, sensitive, type Privacy, type PrivacyCounts, type Route, type ThinkRun } from "@jianzhi/protocol";
 import { withMemory } from "./database.js";
 import { pruneDerived } from "./lineage.js";
-import { reseal, restrictions, upgrade, type Restrictions } from "./policy.js";
-import type { RevisionTable } from "./schema.js";
+import { reseal, restrictions, upgrade, type Restrictions, version } from "./policy.js";
+import { pruneSamples } from "./shadow.js";
+import { revisionTables, type RevisionTable } from "./schema.js";
 
 function streamId(db: DatabaseSync, route: Route) {
   const row = db.prepare("SELECT id FROM streams WHERE source=? AND scope=?").get(route.source, route.scope);
@@ -31,12 +32,13 @@ export function eraseRef(db: DatabaseSync, id: number, ref: string, policy: Rest
       if (run.usage.calls !== 0) policy.exclude("attempt", run.fingerprint);
     }
   });
+  const shadow = pruneSamples(db, id, policy, ref);
   unindex(db, id, ref);
   const removed = db.prepare("DELETE FROM records WHERE stream_id=? AND ref=?").run(id, ref);
   db.prepare(`UPDATE records SET related=(SELECT json_group_array(value) FROM json_each(related) WHERE value<>?)
     WHERE stream_id=? AND EXISTS (SELECT 1 FROM json_each(related) WHERE value=?)`).run(ref, id, ref);
   policy.exclude("ref", ref);
-  return { records: Number(removed.changes), ...counts };
+  return { records: Number(removed.changes), ...counts, ...(shadow && { shadow }) };
 }
 
 export function eraseStream(db: DatabaseSync, id: number): PrivacyCounts {
@@ -44,7 +46,13 @@ export function eraseStream(db: DatabaseSync, id: number): PrivacyCounts {
   function clear(table: RevisionTable | "records" | "events") {
     return Number(db.prepare(`DELETE FROM ${table} WHERE stream_id=?`).run(id).changes);
   }
+  let shadow = 0;
+  if (version(db) >= revisionTables.shadow_revisions) {
+    shadow = Number(db.prepare("SELECT count(DISTINCT topic) AS n FROM shadow_revisions WHERE stream_id=?").get(id)?.n);
+    clear("shadow_revisions");
+  }
   const counts = {
+    ...(shadow && { shadow }),
     mind: clear("mind_revisions"), focus: clear("focus_revisions"),
     thinking: clear("think_runs"), records: clear("records"),
   };

@@ -1,11 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 import { defineComponent } from "@jianzhi/kernel";
-import type { Batch, FocusRevision, ReadView, Revision, RevisionLog, Route, Storage, ThinkRun } from "@jianzhi/protocol";
+import type { Batch, FocusRevision, ReadView, Revision, RevisionLog, Route, ShadowRevision,
+  Storage, ThinkRun } from "@jianzhi/protocol";
 import { z } from "zod";
 import { initialize, status, withMemory } from "./database.js";
 import { revisionSchema, type RevisionTable, revisionTables } from "./schema.js";
-import { authorize, type Restrictions } from "./policy.js";
+import { authorize, type Restrictions, upgrade } from "./policy.js";
 import { erase } from "./erase.js";
+import { shadowOperations } from "./shadow.js";
 import { snapshots } from "./snapshots.js";
 import { pairs } from "./search.js";
 
@@ -101,6 +103,15 @@ function revisionLog<R extends { id: string; version: number; savedAt: string }>
   const { streamId, view, policy } = snapshot(db, route, now);
   const position = find(db, route);
   if (!position) throw new Error("经历流不可用。");
+  if (table === "think_runs" || table === "shadow_revisions") {
+    // A forgotten last record leaves its event in place. Check event time,
+    // not the last surviving body, to detect a clock rollback.
+    const head = db.prepare("SELECT visible_at,learned_at FROM events WHERE stream_id=? AND sequence=?")
+      .get(streamId, position.sequence);
+    if (!head || String(head.visible_at) > now || String(head.learned_at) > now) {
+      throw new Error("本地时钟回退或经历不完整，暂不读取进度。");
+    }
+  }
   let schemaVersion = Number(db.prepare("PRAGMA user_version").get()?.user_version);
 
   function load<T>(source: RevisionTable): T[] {
@@ -120,6 +131,10 @@ function revisionLog<R extends { id: string; version: number; savedAt: string }>
         throw new Error("历史只读或本地时钟回退，未保存。");
       }
       if (policy.has(table, id)) throw new Error("该历史标识已停用，请使用新的标识。");
+      if (schemaVersion < 7 && table === "shadow_revisions") {
+        upgrade(db);
+        schemaVersion = 7;
+      }
       if (schemaVersion < revisionTables[table]) {
         db.exec(revisionSchema(schemaVersion, table));
         schemaVersion = revisionTables[table];
@@ -163,18 +178,24 @@ const storage: Storage = {
     return withMemory(home, mode === "write", db =>
       action(revisionLog<FocusRevision>(db, "focus_revisions", route, mode).log));
   },
+  shadow(home, route, mode, action) {
+    return withMemory(home, mode === "write", db => {
+      const { log, load, policy, streamId } = revisionLog<ShadowRevision>(db, "shadow_revisions", route, mode);
+      const mind = load<Revision>("mind_revisions");
+      if ((log.history.at(-1)?.savedAt ?? "") > log.now || (mind.at(-1)?.savedAt ?? "") > log.now) {
+        throw new Error("本地时钟回退，暂不读取影子评估。");
+      }
+      return action({
+        ...log, mind,
+        ...shadowOperations(db, streamId, policy, mode, log),
+      });
+    });
+  },
   research(home, route, mode, action) {
     return withMemory(home, mode === "write", db => {
       // Keep permission state, evidence, and run reservations on one SQLite snapshot.
-      const { log: { history: runs, ...view }, load, policy, streamId } =
+      const { log: { history: runs, ...view }, load, policy } =
         revisionLog<ThinkRun>(db, "think_runs", route, mode);
-      // A forgotten last record leaves its event in place. Check event time,
-      // not the last surviving body, to detect a clock rollback.
-      const head = db.prepare("SELECT visible_at,learned_at FROM events WHERE stream_id=? AND sequence=?")
-        .get(streamId, view.position.sequence);
-      if (!head || String(head.visible_at) > view.now || String(head.learned_at) > view.now) {
-        throw new Error("本地时钟回退或经历不完整，暂不读取思考进度。");
-      }
       return action({
         ...view, runs, focuses: load<FocusRevision>("focus_revisions"),
         retiredOrigin: ref => policy.has("origin", ref),

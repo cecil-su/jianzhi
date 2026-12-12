@@ -32,6 +32,9 @@
       "path": "./plugins/builtin/focus"
     },
     {
+      "path": "./plugins/builtin/shadow"
+    },
+    {
       "path": "./plugins/builtin/thinking"
     },
     {

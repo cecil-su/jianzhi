@@ -25,7 +25,7 @@ function checksum(file: string) {
 }
 
 function check(db: DatabaseSync, mode: "live" | "snapshot") {
-  if (verify(db, mode).schemaVersion !== 7 ||
+  if (verify(db, mode).schemaVersion < 7 ||
       db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
       db.prepare("PRAGMA foreign_key_check").get()) throw new Error(isolation);
   db.exec("INSERT INTO records_fts(records_fts) VALUES('integrity-check')");
@@ -94,7 +94,7 @@ export const snapshots: Pick<Privacy, "backup" | "restore"> = {
         chmodSync(image, 0o600);
         const digest = checksum(image);
         return withMemory(home, true, live => {
-          if (version(live) !== 7 || !live.prepare("SELECT 1 FROM backups WHERE digest=?").get(digest)) {
+          if (version(live) < 7 || !live.prepare("SELECT 1 FROM backups WHERE digest=?").get(digest)) {
             throw new Error(isolation);
           }
           check(live, "live");

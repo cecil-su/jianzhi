@@ -1,7 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { FocusRevision, ThinkRun } from "@jianzhi/protocol";
+import { isDeepStrictEqual } from "node:util";
+import type { FocusRevision, ShadowRevision, ThinkRun } from "@jianzhi/protocol";
 import { eraseRef, eraseStream } from "./erase.js";
-import { isolation, reseal, restrictions, type Restrictions } from "./policy.js";
+import { excludeSample } from "./shadow.js";
+import { isolation, reseal, restrictions, type Restrictions, version } from "./policy.js";
 import { revisionTables, type RevisionTable } from "./schema.js";
 
 type Stream = { id: number; source: string; scope: string; instance: string };
@@ -20,7 +22,7 @@ export function omitRevoked(db: DatabaseSync) {
 
 function latest<T>(db: DatabaseSync, table: RevisionTable, id: number | undefined) {
   const items = new Map<string, { version: number; data: T }>();
-  if (id === undefined) return items;
+  if (id === undefined || version(db) < revisionTables[table]) return items;
   for (const row of db.prepare(`SELECT topic,version,content FROM ${table}
     WHERE stream_id=? ORDER BY version`).iterate(id)) {
     items.set(String(row.topic), { version: Number(row.version), data: JSON.parse(String(row.content)) });
@@ -60,11 +62,24 @@ function overlay(current: DatabaseSync, restored: DatabaseSync, stream: Stream, 
   for (const [topic, { data }] of oldRuns) {
     if (data.focusId && policy.has("focus_revisions", data.focusId)) policy.exclude("think_runs", topic);
   }
+  // A snapshot taken before scoring must not permit a second verdict. An
+  // older v7 image may have no samples at all but still needs these markers.
+  const samples = latest<ShadowRevision>(restored, "shadow_revisions", old?.id);
+  for (const [topic, live] of latest<ShadowRevision>(current, "shadow_revisions", id)) {
+    const previous = samples.get(topic);
+    if (!isDeepStrictEqual(live, previous)) {
+      excludeSample(policy, { ...live.data, id: topic });
+      if (previous) excludeSample(policy, { ...previous.data, id: topic });
+    }
+    samples.delete(topic);
+  }
+  for (const [topic, previous] of samples) excludeSample(policy, { ...previous.data, id: topic });
   if (!old) return 0;
   // An older snapshot may predate the version that relied on a forgotten
   // source. Suppress the earlier versions of the same topic as well.
   let isolatedFocuses = 0;
   for (const table of Object.keys(revisionTables) as RevisionTable[]) {
+    if (version(restored) < revisionTables[table]) continue;
     const remove = restored.prepare(`DELETE FROM ${table} WHERE stream_id=? AND topic=?`);
     const topics = restored.prepare(`SELECT DISTINCT topic FROM ${table} WHERE stream_id=?`).all(id);
     for (const { topic } of topics) {

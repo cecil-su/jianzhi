@@ -34,12 +34,12 @@ export function verifyPolicy(db: DatabaseSync, mode: "live" | "snapshot") {
 
 export function upgrade(db: DatabaseSync) {
   const from = version(db);
-  if (from === 7) return;
+  if (from >= 7) return;
   db.exec(revisionSchema(from, "think_runs") + privacySchema);
   db.prepare("INSERT INTO protection VALUES(1,?,'live',?)").run(randomUUID(), seal(db));
 }
 
-type Kind = RevisionTable | "revoke" | "purge" | "ref" | "origin" | "attempt";
+type Kind = RevisionTable | "revoke" | "purge" | "ref" | "origin" | "attempt" | "shadow_query" | "shadow_turn";
 export function restrictions(db: DatabaseSync, route: Route) {
   if (typeof route?.source !== "string" || typeof route.scope !== "string") {
     throw new Error("请明确指定来源和范围。");
@@ -47,7 +47,7 @@ export function restrictions(db: DatabaseSync, route: Route) {
   const { source, scope } = destination(route.source, route.scope);
   const key = digest(JSON.stringify([source, scope]));
   const entries = new Set<string>();
-  if (version(db) === 7) {
+  if (version(db) >= 7) {
     for (const row of db.prepare("SELECT kind,token FROM exclusions WHERE route=?").iterate(key)) {
       entries.add(row.kind + "." + row.token);
     }
