@@ -1,0 +1,17 @@
+{
+  "name": "@jianzhi/focus",
+  "version": "0.1.0-dev.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@jianzhi/protocol": "0.1.0-dev.0",
+    "@jianzhi/kernel": "0.1.0-dev.0",
+    "zod": "4.6.7"
+  }
+}

@@ -1,4 +1,5 @@
-import type { Journal } from "./mind.js";
+import type { FocusRevision } from "./focus.js";
+import type { Journal, RevisionLog } from "./mind.js";
 import { z } from "zod";
 
 export { type Capability, capabilitySchema, type Manifest, manifestSchema, pluginId } from "./plugin.js";
@@ -62,6 +63,7 @@ export interface ReadView {
 }
 
 export interface Storage {
+  focusLog?<T>(home: string, route: Route, mode: "read" | "write", action: (view: RevisionLog<FocusRevision>) => T): T;
   journal?<T>(home: string, route: Route, mode: "read" | "write", action: (view: Journal) => T): T;
   initialize(home: string): Health & { created: boolean };
   status(home: string, options?: { check?: boolean }): Health;
@@ -87,4 +89,6 @@ export interface Retrieval {
   recall(home: string, route: Route, query: string, at?: string, isRef?: boolean): RecallResult;
 }
 
-export type { Citation, Candidate, Checked, Extraction, ExtractionPolicy, Extractor, Feedback, Journal, Mind, Review, Revision } from "./mind.js";
+export type { Citation, Candidate, Checked, Extraction, ExtractionPolicy, Extractor, Feedback, Journal, Mind, Review, Revision, RevisionLog } from "./mind.js";
+
+export type { Focus, FocusChange, FocusItem, FocusRevision, FocusSpec, Pointer } from "./focus.js";

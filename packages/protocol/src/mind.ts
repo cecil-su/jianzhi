@@ -72,9 +72,11 @@ export type Revision = Checked & {
   restoredFrom?: number;
 };
 
-export interface Journal extends ReadView {
+export type Journal = RevisionLog<Revision>;
+
+export interface RevisionLog<T> extends ReadView {
   position: Position;
   now: string;
-  history: Revision[]; // chronological, scoped to one stream
-  append(revision: Revision): void;
+  history: T[]; // chronological, scoped to one stream
+  append(revision: T): void;
 }

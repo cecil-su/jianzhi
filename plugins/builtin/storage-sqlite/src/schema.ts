@@ -41,8 +41,9 @@ export const memorySchema = `
 `;
 
 // Lazy upgrade. Read-only access and M1 writes keep v3 intact.
-export const mindSchema = `
-  CREATE TABLE mind_revisions (
+function revisions(table: "mind_revisions" | "focus_revisions", version: 4 | 5) {
+  return `
+  CREATE TABLE ${table} (
     stream_id INTEGER NOT NULL REFERENCES streams(id),
     topic TEXT NOT NULL,
     version INTEGER NOT NULL CHECK(version>0),
@@ -50,6 +51,10 @@ export const mindSchema = `
     content TEXT NOT NULL CHECK(json_valid(content)),
     PRIMARY KEY(stream_id,topic,version)
   ) STRICT;
-  INSERT INTO schema_migrations VALUES (4, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-  PRAGMA user_version = 4;
+  INSERT INTO schema_migrations VALUES (${version}, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+  PRAGMA user_version = ${version};
 `;
+}
+
+export const mindSchema = revisions("mind_revisions", 4);
+export const focusSchema = revisions("focus_revisions", 5);

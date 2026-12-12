@@ -5,7 +5,7 @@ import { initialConfig, loadConfig } from "@jianzhi/kernel";
 import { memorySchema } from "./schema.js";
 
 const applicationId = 0x4a5a4849; // JZHI
-const versions = [1, 3, 4];
+const versions = [1, 3, 4, 5];
 
 function verify(db: DatabaseSync) {
   const id = db.prepare("PRAGMA application_id").get()?.application_id;
@@ -13,7 +13,7 @@ function verify(db: DatabaseSync) {
   if (id === applicationId && version === 2) {
     throw new Error("结构版本 2 的数据需保留原目录，用旧版读取；请另选新目录初始化，勿覆盖原库。");
   }
-  if (id !== applicationId || (version !== 1 && version !== 3 && version !== 4)) {
+  if (id !== applicationId || (typeof version !== "number" || !versions.includes(version))) {
     throw new Error("数据库身份或版本不兼容，请核对数据目录和应用版本。");
   }
   const rows = db.prepare("SELECT version, applied_at FROM schema_migrations ORDER BY version").all();

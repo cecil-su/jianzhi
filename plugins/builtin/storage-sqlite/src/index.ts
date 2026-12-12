@@ -1,9 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { defineComponent } from "@jianzhi/kernel";
-import type { Batch, ReadView, Route, Storage } from "@jianzhi/protocol";
+import type { Batch, ReadView, RevisionLog, Route, Storage } from "@jianzhi/protocol";
 import { z } from "zod";
 import { initialize, status, withMemory } from "./database.js";
-import { mindSchema } from "./schema.js";
+import { focusSchema, mindSchema } from "./schema.js";
 import { pairs } from "./search.js";
 
 const metadata = z.object({
@@ -82,6 +82,37 @@ function snapshot(db: DatabaseSync, route: Route, asOf: string | null) {
   return { streamId, view };
 }
 
+// The table is selected by the built-in service, never from user input.
+function revisionLog<R extends { id: string; version: number; savedAt: string }, T>(
+    table: "mind_revisions" | "focus_revisions", home: string, route: Route,
+    mode: "read" | "write", action: (view: RevisionLog<R>) => T) {
+  return withMemory(home, mode === "write", db => {
+    const now = new Date().toISOString();
+    const { streamId, view } = snapshot(db, route, now);
+    const position = find(db, route);
+    if (!position) throw new Error("经历流不可用。");
+    const schemaVersion = Number(db.prepare("PRAGMA user_version").get()?.user_version);
+    const legacy = schemaVersion < (table === "focus_revisions" ? 5 : 4);
+    const history = legacy ? [] : db.prepare(`SELECT topic,version,saved_at,content FROM ${table}
+      WHERE stream_id=? ORDER BY saved_at,rowid`).all(streamId).map(row => ({
+        ...JSON.parse(String(row.content)), id: String(row.topic),
+        version: Number(row.version), savedAt: String(row.saved_at),
+      }));
+    return action({
+      ...view, position, now, history,
+      append({ id, version, savedAt, ...content }) {
+        if (mode !== "write" || savedAt !== now || (history.at(-1)?.savedAt ?? "") > now) {
+          throw new Error("历史只读或本地时钟回退，未保存。");
+        }
+        if (schemaVersion === 3) db.exec(mindSchema);
+        if (legacy && table === "focus_revisions") db.exec(focusSchema);
+        db.prepare(`INSERT INTO ${table} VALUES(?,?,?,?,?)`)
+          .run(streamId, id, version, now, JSON.stringify(content));
+      },
+    });
+  });
+}
+
 const storage: Storage = {
   initialize,
   status,
@@ -102,29 +133,10 @@ const storage: Storage = {
     return withMemory(home, false, db => select(snapshot(db, route, asOf).view));
   },
   journal(home, route, mode, action) {
-    return withMemory(home, mode === "write", db => {
-      const now = new Date().toISOString();
-      const { streamId, view } = snapshot(db, route, now);
-      const position = find(db, route);
-      if (!position) throw new Error("经历流不可用。");
-      const legacy = db.prepare("PRAGMA user_version").get()?.user_version === 3;
-      const history = legacy ? [] : db.prepare(`SELECT topic,version,saved_at,content FROM mind_revisions
-        WHERE stream_id=? ORDER BY saved_at,rowid`).all(streamId).map(row => ({
-          ...JSON.parse(String(row.content)), id: String(row.topic),
-          version: Number(row.version), savedAt: String(row.saved_at),
-        }));
-      return action({
-        ...view, position, now, history,
-        append({ id, version, savedAt, ...content }) {
-          if (mode !== "write" || savedAt !== now || (history.at(-1)?.savedAt ?? "") > now) {
-            throw new Error("认知只读或本地时钟回退，未保存。");
-          }
-          if (legacy) db.exec(mindSchema);
-          db.prepare("INSERT INTO mind_revisions VALUES(?,?,?,?,?)")
-            .run(streamId, id, version, now, JSON.stringify(content));
-        },
-      });
-    });
+    return revisionLog("mind_revisions", home, route, mode, action);
+  },
+  focusLog(home, route, mode, action) {
+    return revisionLog("focus_revisions", home, route, mode, action);
   },
 };
 

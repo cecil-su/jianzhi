@@ -1,3 +1,4 @@
+import { addFocusCommands } from "./focus.js";
 import { addMindCommands } from "./mind.js";
 import { stripVTControlCharacters } from "node:util";
 import { ask, dataHome, type Runtime, syncSource } from "@jianzhi/kernel";
@@ -39,6 +40,7 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
       .option("--python <path>", "Python 插件使用的可信解释器绝对路径");
   }
 
+  addFocusCommands(cli, runtime, home, show);
   addMindCommands(cli, runtime, home, show, readBatch);
   addPluginCommands(cli, runtime, () => runtime.require("storage").status(home()).home, show);
 
