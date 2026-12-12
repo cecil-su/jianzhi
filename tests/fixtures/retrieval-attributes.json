@@ -1,0 +1,161 @@
+[
+  {
+    "id": "attr01",
+    "notes": [
+      {"ref":"b4","text":"我报的篆刻课在文化馆三楼。","confirm":"p1"},
+      {"ref":"h2","text":"篆刻课每周四晚上七点开课。","confirm":"n8"},
+      {"ref":"d9","text":"我的篆刻课一共八节。","confirm":"w6"}
+    ],
+    "query": "我每周哪天去上篆刻课来着？",
+    "outcome": {"ref":"h2","sequence":2}
+  },
+  {
+    "id": "attr02",
+    "notes": [
+      {"ref":"k3","text":"我给阳台买了六块拼接地板。","confirm":"j9"},
+      {"ref":"t7","text":"阳台那批拼接地板每块十二块钱。","confirm":"d2"}
+    ],
+    "query": "阳台地板我买了几块？",
+    "outcome": {"ref":"k3","sequence":1}
+  },
+  {
+    "id": "attr03",
+    "notes": [
+      {"ref":"b4","text":"我报的篆刻课在文化馆三楼。","confirm":"p1"},
+      {"ref":"h2","text":"篆刻课每周四晚上七点开课。","confirm":"n8"},
+      {"ref":"d9","text":"我的篆刻课一共八节。","confirm":"w6"}
+    ],
+    "query": "我报的篆刻课一共交了多少钱？",
+    "outcome": "silent"
+  },
+  {
+    "id": "attr04",
+    "notes": [
+      {"ref":"f1","text":"我那辆折叠车平常停在楼梯下面。","confirm":"u2"},
+      {"ref":"r8","text":"折叠车的备用钥匙是我在车站旁边配的。","confirm":"v4"},
+      {"ref":"c6","text":"我把折叠车的备用钥匙收在玄关的茶叶罐里了。","confirm":"a5"}
+    ],
+    "query": "折叠车的钥匙找不着了，我把备用的那把搁哪儿了？",
+    "outcome": {"ref":"c6","sequence":3}
+  },
+  {
+    "id": "attr05",
+    "notes": [
+      {"ref":"g5","text":"我给新书桌选的是一米二长的桌面。","confirm":"s3"},
+      {"ref":"a9","text":"我的新书桌高七十五厘米。","confirm":"e7"},
+      {"ref":"y6","text":"新书桌的桌面宽六十厘米。","confirm":"c8"},
+      {"ref":"m4","text":"下单前我把新书桌的桌面长度改成了一米四。","confirm":"s3"}
+    ],
+    "query": "我最后订的那张书桌有多长？",
+    "outcome": {"ref":"m4","sequence":4}
+  },
+  {
+    "id": "attr06",
+    "notes": [
+      {"ref":"x7","text":"我的小提琴是跟邻居借的。","confirm":"t4"},
+      {"ref":"p3","text":"上个月我把小提琴送去修过一次。","confirm":"l8"},
+      {"ref":"v1","text":"修小提琴的钱是我姐姐先垫的。","confirm":"h9"}
+    ],
+    "query": "上个月是谁帮我修的小提琴？",
+    "outcome": "silent"
+  },
+  {
+    "id": "attr07",
+    "notes": [
+      {"ref":"j4","text":"因为水管漏水，我把搬家的日子往后推了。","confirm":"b6"},
+      {"ref":"n1","text":"我搬家那天是周日。","confirm":"f8"},
+      {"ref":"q9","text":"搬家那天我迟到了半小时，路上堵车。","confirm":"r5"}
+    ],
+    "query": "我那时候为什么要改搬家日期啊？",
+    "outcome": {"ref":"j4","sequence":1}
+  },
+  {
+    "id": "attr08",
+    "notes": [
+      {"ref":"s2","text":"我给猫订的上门喂养服务一次四十元。","confirm":"m3"},
+      {"ref":"v8","text":"我订了五次上门喂猫。"},
+      {"ref":"h6","text":"上门喂猫每次待半小时。","confirm":"q4"}
+    ],
+    "query": "这趟出门我约了人来家里喂几次猫？",
+    "outcome": "silent"
+  },
+  {
+    "id": "attr09",
+    "notes": [
+      {"ref":"e2","text":"我周六早上八点开始做那批酸奶。","confirm":"g6"},
+      {"ref":"w1","text":"那批酸奶我放在酸奶机里发酵了九个小时。","confirm":"x5"},
+      {"ref":"u3","text":"我把那批酸奶冷藏了四个小时才拿出来吃。","confirm":"k4"}
+    ],
+    "query": "上回自己做酸奶，从开始发酵到发酵结束花了多久？",
+    "outcome": {"ref":"w1","sequence":2}
+  },
+  {
+    "id": "attr10",
+    "notes": [
+      {"ref":"n7","text":"我上回做的陶杯用的是红陶土。","confirm":"a3"},
+      {"ref":"r4","text":"我把上回做的陶杯送给了小姨。","confirm":"p5"}
+    ],
+    "query": "我上回做的那只陶杯，那个……",
+    "outcome": "unknown"
+  },
+  {
+    "id": "attr11",
+    "notes": [
+      {"ref":"d5","text":"我家绿萝养在北边的窗台上。","confirm":"y3"},
+      {"ref":"u7","text":"我家的绿萝是去年春天扦插的。","confirm":"l2"}
+    ],
+    "query": "绿萝这种植物原产于哪里？",
+    "outcome": "silent"
+  },
+  {
+    "id": "attr12",
+    "notes": [
+      {"ref":"z6","text":"我预约了周三下午两点取洗好的窗帘。","confirm":"s1"},
+      {"ref":"j2","text":"窗帘送洗那天我上午十点就到店了。","confirm":"k8"},
+      {"ref":"z6","text":"我取窗帘的时间改到周三下午五点了。","confirm":"t3"}
+    ],
+    "query": "我周三几点去取窗帘？",
+    "outcome": {"ref":"z6","sequence":3}
+  },
+  {
+    "id": "attr13",
+    "notes": [
+      {"ref":"p6","text":"我新买的保温杯外壳是磨砂黑的。","confirm":"g7"},
+      {"ref":"t5","text":"我挑的那款保温杯用的是陶瓷内胆。","confirm":"j3"},
+      {"ref":"b2","text":"新保温杯的杯盖是塑料的。","confirm":"u8"}
+    ],
+    "query": "我新买的保温杯，里面那层是什么材质？",
+    "outcome": {"ref":"t5","sequence":2}
+  },
+  {
+    "id": "attr14",
+    "notes": [
+      {"ref":"m8","text":"我的露营灯充满电能亮十小时。","confirm":"f4"},
+      {"ref":"v2","text":"我那盏露营灯充满电要三个小时。","confirm":"a9"},
+      {"ref":"m8","text":"我的露营灯有三档亮度。","confirm":"d7"}
+    ],
+    "query": "我的露营灯充满一次能用几个小时？",
+    "outcome": "silent"
+  },
+  {
+    "id": "attr15",
+    "notes": [
+      {"ref":"c4","text":"我演出穿的那条蓝裙子是外婆缝的。","confirm":"q9"},
+      {"ref":"y8","text":"演出那条蓝裙子的布料是妈妈选的。","confirm":"w2"},
+      {"ref":"a6","text":"我后来把演出时穿的蓝裙子借给了表姐。","confirm":"h1"}
+    ],
+    "query": "我演出穿的蓝裙子是谁做的呀？",
+    "outcome": {"ref":"c4","sequence":1}
+  },
+  {
+    "id": "attr16",
+    "notes": [
+      {"ref":"f9","text":"我去年去海岛玩，来回坐船一共花了两百元。","confirm":"x8"},
+      {"ref":"w4","text":"去海岛那次我住了两晚。","confirm":"n5"},
+      {"ref":"k7","text":"我去年在海岛上住的民宿每晚一百六十元。","confirm":"e1"},
+      {"ref":"r6","text":"海岛民宿收了我三百元押金，退房时全额退了。","confirm":"b3"}
+    ],
+    "query": "去年去海岛住的那家民宿，房费一晚多少？",
+    "outcome": {"ref":"k7","sequence":3}
+  }
+]

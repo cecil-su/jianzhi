@@ -1,0 +1,160 @@
+[
+  {
+    "id": "rel01",
+    "notes": [
+      {"ref":"z7","text":"我把蓝皮速写本借给了小棠。","confirm":"e6"},
+      {"ref":"h2","text":"蓝皮速写本是阿檬借给我的。","confirm":"d1"},
+      {"ref":"n3","text":"小棠借给我一本红皮速写本。","confirm":"q5"}
+    ],
+    "query": "我手里那本蓝皮速写本，最初是跟谁借的？",
+    "outcome": {"ref":"h2","sequence":2}
+  },
+  {
+    "id": "rel02",
+    "notes": [
+      {"ref":"c3","text":"周六换班，我接替阿禾看守寄存处。","confirm":"u6"},
+      {"ref":"m9","text":"周六寄存处的晚班由小弦接我的班。","confirm":"x7"}
+    ],
+    "query": "周六寄存处轮到我下班时，谁来接班？",
+    "outcome": {"ref":"m9","sequence":2}
+  },
+  {
+    "id": "rel03",
+    "notes": [
+      {"ref":"k1","text":"我答应帮小栀给阳台的花浇水。","confirm":"y4"},
+      {"ref":"s8","text":"阿漪答应在我出门时帮我给鱼喂食。","confirm":"j5"},
+      {"ref":"p3","text":"小栀答应帮我给阳台的花浇水。"}
+    ],
+    "query": "我出门那几天，谁答应替我浇花来着？",
+    "outcome": "silent"
+  },
+  {
+    "id": "rel04",
+    "notes": [
+      {"ref":"v4","text":"木偶戏的票是我托圆圆买的。","confirm":"k4"},
+      {"ref":"a8","text":"圆圆托我买了两张皮影戏的票。","confirm":"z7"},
+      {"ref":"u3","text":"我把多出来的那张木偶戏票送给了小荻。","confirm":"t2"}
+    ],
+    "query": "木偶戏那次，我请谁帮忙买的票？",
+    "outcome": {"ref":"v4","sequence":1}
+  },
+  {
+    "id": "rel05",
+    "notes": [
+      {"ref":"m6","text":"我跟阿朵约好，周日去旧书集市摆摊。","confirm":"c9"},
+      {"ref":"d3","text":"小满跟我说，周日会来旧书集市逛逛。","confirm":"g2"},
+      {"ref":"m6","text":"一起去旧书集市摆摊的人改成了冬冬，还是周日去。","confirm":"w1"}
+    ],
+    "query": "周日跟我一块儿出摊的是哪位？",
+    "outcome": {"ref":"m6","sequence":3}
+  },
+  {
+    "id": "rel06",
+    "notes": [
+      {"ref":"y8","text":"我给阿葵寄了一盒自己做的书签。","confirm":"v6"},
+      {"ref":"t2","text":"阿葵给我寄了一包干花。","confirm":"n4"}
+    ],
+    "query": "寄书签的时候，寄件人和收件人的地址一般各写在哪儿？",
+    "outcome": "silent"
+  },
+  {
+    "id": "rel07",
+    "notes": [
+      {"ref":"b3","text":"排练室的折叠琴架归小芹保管。","confirm":"s6"},
+      {"ref":"h9","text":"排练室那副折叠琴架是阿岚的，借给大家用一阵。","confirm":"b8"},
+      {"ref":"k4","text":"我自己的折叠琴架放在家里。","confirm":"o5"},
+      {"ref":"w1","text":"上次是豆豆帮我把折叠琴架搬到排练室的。","confirm":"p2"}
+    ],
+    "query": "排练室里那副折叠琴架的主人是谁呀？",
+    "outcome": {"ref":"h9","sequence":2}
+  },
+  {
+    "id": "rel08",
+    "notes": [
+      {"ref":"j5","text":"阿砾把读书会的合照发给我了。","confirm":"q3"},
+      {"ref":"w9","text":"我把读书会的合照转发给了小柚。","confirm":"t6"},
+      {"ref":"j5","text":"读书会的合照已经收到了。"}
+    ],
+    "query": "读书会的合照是谁发给我的？",
+    "outcome": "silent"
+  },
+  {
+    "id": "rel09",
+    "notes": [
+      {"ref":"g3","text":"我替阿初垫了这次露营的租帐篷费用。","confirm":"i9"},
+      {"ref":"v8","text":"这次露营，往返车费是阿初先替我付的。","confirm":"f3"},
+      {"ref":"r2","text":"这次露营，我帮小落垫了往返车费。","confirm":"l4"}
+    ],
+    "query": "这次去露营，谁的车费是我先出的？",
+    "outcome": {"ref":"r2","sequence":3}
+  },
+  {
+    "id": "rel10",
+    "notes": [
+      {"ref":"p7","text":"我请小枣把一份手写菜谱带给阿澄。","confirm":"w2"},
+      {"ref":"q4","text":"小枣请我把一罐梅子酱带给阿澄。","confirm":"j8"},
+      {"ref":"v6","text":"我自己留的那份手写菜谱夹在旧杂志里。","confirm":"n4"}
+    ],
+    "query": "我让小枣捎的那份菜谱，是要给谁的？",
+    "outcome": {"ref":"p7","sequence":1}
+  },
+  {
+    "id": "rel11",
+    "notes": [
+      {"ref":"u5","text":"小沫负责社团短片的剪辑，我负责配音。","confirm":"f7"},
+      {"ref":"x8","text":"我负责社团短片的剪辑，小沫负责配音。","confirm":"f7"},
+      {"ref":"s1","text":"阿杉负责给社团短片加字幕。","confirm":"z2"}
+    ],
+    "query": "社团短片里，小沫分到的活儿是什么？",
+    "outcome": {"ref":"x8","sequence":2}
+  },
+  {
+    "id": "rel12",
+    "notes": [
+      {"ref":"e5","text":"我把阿月介绍给了画室的陶老师。","confirm":"r2"},
+      {"ref":"b7","text":"陶老师带我认识了画室的小雨。","confirm":"h9"}
+    ],
+    "query": "当初是谁介绍我认识陶老师的？",
+    "outcome": "silent"
+  },
+  {
+    "id": "rel13",
+    "notes": [
+      {"ref":"s3","text":"小梨的表姐阿蒲教我做过陶笛。","confirm":"o8"},
+      {"ref":"d9","text":"我的表姐小乔带我去过陶笛工坊。","confirm":"x6"},
+      {"ref":"b5","text":"小梨教我吹过一首陶笛曲。","confirm":"a4"}
+    ],
+    "query": "教我做陶笛的那位是小梨的什么亲戚？",
+    "outcome": {"ref":"s3","sequence":1}
+  },
+  {
+    "id": "rel14",
+    "notes": [
+      {"ref":"y3","text":"阿舟答应帮我取回装裱好的画。","confirm":"e2"},
+      {"ref":"w4","text":"我答应把画展的邀请函送到阿舟家。","confirm":"d8"}
+    ],
+    "query": "阿舟那边呢？",
+    "outcome": "unknown"
+  },
+  {
+    "id": "rel15",
+    "notes": [
+      {"ref":"c8","text":"春游的团体票由我统一订，小铃帮我收票钱。","confirm":"o6"},
+      {"ref":"n3","text":"秋游时我帮阿栗收了票钱。","confirm":"f2"},
+      {"ref":"q7","text":"秋游的团体票是小铃订的。","confirm":"l3"},
+      {"ref":"m5","text":"春游那天，阿栗在车站负责发票给大家。","confirm":"k1"}
+    ],
+    "query": "春游时我负责订票，帮我收钱的是谁来着？",
+    "outcome": {"ref":"c8","sequence":1}
+  },
+  {
+    "id": "rel16",
+    "notes": [
+      {"ref":"d6","text":"合唱团的谱子交给小鹿复印了。","confirm":"m7"},
+      {"ref":"a2","text":"合唱团的谱子已经送去复印，接手人还得再核实。","confirm":"m7"},
+      {"ref":"r9","text":"这次合唱团的谱子由阿霜负责校对。","confirm":"u3"}
+    ],
+    "query": "我把合唱团的谱子交给谁去复印了？",
+    "outcome": "silent"
+  }
+]
