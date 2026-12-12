@@ -91,4 +91,4 @@ export interface Retrieval {
 
 export type { Citation, Candidate, Checked, Extraction, ExtractionPolicy, Extractor, Feedback, Journal, Mind, Review, Revision, RevisionLog } from "./mind.js";
 
-export type { Focus, FocusChange, FocusItem, FocusRevision, FocusSpec, Pointer } from "./focus.js";
+export type { Focus, FocusChange, FocusItem, FocusNotice, FocusRevision, FocusSpec, Pointer } from "./focus.js";

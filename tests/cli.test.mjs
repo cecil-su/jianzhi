@@ -121,3 +121,27 @@ test("mind CLI confirms by exact local revision and shows the old and corrected 
   assert.equal(run(home, "mind", "restore", "cook", "1", "--expected", "2").ok, false);
   assert.equal(run(home, "doctor").schemaVersion, 4);
 });
+
+test("focus CLI checks activation before closure and preserves a silent archive", () => {
+  const home = join(root, "focus");
+  run(home, "init");
+  const focus = (...args) => run(home, "focus", ...args);
+  assert.deepEqual(focus("show").items, []);
+  assert.deepEqual(focus("inbox").notices, []);
+  run(home, "remember", "只在本轮开启，随后恢复", "--ref", "trial");
+  const start = focus("add", "restore", "commitment", "--owner", "测试者", "--condition", "实际开启",
+    "--close-when", "核对恢复回执", "--ref", "trial", "--sequence", "1");
+  assert.equal(start.next, "verify-condition");
+  run(home, "remember", "已开启", "--ref", "opened", "--link", "trial");
+  assert.equal(focus("inbox").notices[0].version, 2);
+  const trigger = ["restore", "已开启", "--ref", "opened", "--sequence", "2", "--expected", "2"];
+  assert.equal(focus("resolve", ...trigger).ok, false);
+  assert.equal(focus("activate", ...trigger).next, "verify-outcome");
+  run(home, "remember", "已核对恢复", "--ref", "receipt", "--link", "trial");
+  const done = focus("resolve", "restore", "已核对恢复", "--ref", "receipt", "--sequence", "3", "--expected", "3");
+  assert.equal(done.state, "resolved");
+  assert.equal(focus("archive", "restore", "--expected", "4").archived, true);
+  assert.deepEqual(focus("inbox").notices, []);
+  assert.equal(focus("show", "restore").items[0].quotes.resolution, "已核对恢复");
+  assert.equal(run(home, "doctor").schemaVersion, 5);
+});

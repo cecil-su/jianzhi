@@ -1,3 +1,4 @@
+import { collect, latest } from "./inbox.js";
 import { advance, cite, project, type View } from "./evidence.js";
 import { defineComponent } from "@jianzhi/kernel";
 import { destination, name, sensitive, type Focus, type FocusChange,
@@ -14,7 +15,7 @@ const change = z.union([
   z.strictObject({ action: z.literal("add"), spec, origin: pointer }),
   z.strictObject({ action: z.enum(["activate", "progress", "resolve", "rebind"]),
     evidence: pointer, quote: z.string().min(1).max(262144) }),
-  z.strictObject({ action: z.enum(["pause", "resume", "dismiss"]) }),
+  z.strictObject({ action: z.enum(["pause", "resume", "dismiss", "mute", "unmute", "archive"]) }),
 ]);
 
 function update(view: View, route: Route, id: string, previous: FocusRevision | undefined,
@@ -24,8 +25,18 @@ function update(view: View, route: Route, id: string, previous: FocusRevision | 
     if (previous) throw new Error("关注标识已使用，不能覆盖或更改类型。");
     return { ...stamp, spec: input.spec, origin: cite(view, route, input.origin), paused: false, dismissed: false };
   }
-  if (!previous || previous.dismissed) throw new Error("关注不存在或已停止。");
-  if (project(view, previous).state === "resolved") throw new Error("关注已解决。");
+  if (!previous || previous.action === "revoke") throw new Error("关注不可用。");
+  const done = previous.dismissed || project(view, previous).state === "resolved";
+  if (input.action === "archive") {
+    if (!done || previous.archived) throw new Error("只能归档已处理且尚未归档的关注。");
+    return { ...previous, ...stamp, archived: true };
+  }
+  if (done) throw new Error("关注已处理。");
+  if (input.action === "mute" || input.action === "unmute") {
+    const muted = input.action === "mute";
+    if (!!previous.muted === muted) throw new Error("提醒状态未变化。");
+    return { ...previous, ...stamp, muted };
+  }
   if ("evidence" in input) return advance(view, route, { ...previous, ...stamp }, input);
   if (input.action === "dismiss") {
     if (previous.spec.kind === "commitment") throw new Error("承诺需要可核验的关闭依据。");
@@ -43,6 +54,19 @@ function service(storage: Storage): Focus {
     return storage.focusLog(home, route, mode, view => work(view, route));
   }
   return {
+    inbox(home, scope) {
+      if (!storage.cursor(home, destination("local", scope))) return [];
+      return log(home, scope, "write", collect);
+    },
+    revoke(home, scope, id, expected) {
+      return log(home, scope, "write", view => {
+        const last = view.history.findLast(r => r.id === id);
+        if (!last || last.action === "revoke" || last.version !== expected) throw new Error("关注不可用或版本冲突。");
+        const version = expected + 1;
+        view.append({ ...last, action: "revoke", version, savedAt: view.now });
+        return { id, version, revoked: true };
+      });
+    },
     change(home, scope, id, expected, input) {
       const parsed = change.safeParse(input);
       if (!name.safeParse(id).success || !parsed.success || sensitive.test(JSON.stringify([id, parsed.data]))) {
@@ -57,9 +81,9 @@ function service(storage: Storage): Focus {
       });
     },
     show(home, scope, id) {
+      if (!storage.cursor(home, destination("local", scope))) return [];
       return log(home, scope, "read", view => {
-        const latest = new Map(view.history.map(r => [r.id, r]));
-        return [...latest.values()].filter(r => id === undefined || r.id === id).map(r => project(view, r));
+        return latest(view).filter(r => id === undefined || r.id === id).map(r => project(view, r));
       });
     },
   };

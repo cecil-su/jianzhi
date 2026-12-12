@@ -8,6 +8,8 @@ function format(item: FocusItem) {
   const states = { resolved: "有据关闭", exploring: "研究中", observing: "跟进中", candidate: "候选", review: "待复核", dormant: "研究暂停", dismissed: "已停止" };
   const lines = [`${id} v${version} · ${labels[spec.kind]} · ${states[state]}`,
     `${origin.scope}/${origin.ref} #${origin.sequence} · ${title}`];
+  if (item.muted) lines.push("已停止提醒");
+  if (item.archived) lines.push("已归档");
   if (spec.kind === "commitment") {
     lines.push(`责任：${spec.owner} · 前提：${spec.condition ?? "无"} · 关闭条件：${spec.closeWhen}`);
   }
@@ -32,6 +34,20 @@ export function addFocusCommands(cli: Command, runtime: Runtime, home: () => str
     .requiredOption("--sequence <n>", "经历序号");
   const service = () => runtime.require("focus");
   const report = (r: FocusItem) => show(r, format(r));
+
+  scoped(group.command("inbox").description("提取并标记本次展示的新线索")).action(({ scope }) => {
+    const notices = service().inbox(home(), scope);
+    show({ scope, notices }, notices.map(n => [
+      `${n.id} v${n.version} · 待核对`,
+      ...n.changes.map(c => `${c.evidence.ref} #${c.evidence.sequence} · ${c.quote}`),
+    ].join("\n")).join("\n\n") || "暂无新线索。");
+  });
+
+  write(group.command("revoke <id>").description("停止此项关注的使用，不删除原经历"))
+    .action((id, { scope, expected }) => {
+      const result = service().revoke(home(), scope, id, Number(expected));
+      show(result, `${id} v${result.version} · 已撤销此项关注的使用许可`);
+    });
 
   scoped(group.command("show [id]").description("查看当前关注及依据")).action((id, { scope }) => {
     const items = service().show(home(), scope, id);
@@ -59,7 +75,8 @@ export function addFocusCommands(cli: Command, runtime: Runtime, home: () => str
       });
   }
 
-  for (const [action, label] of [["pause", "暂停研究"], ["resume", "继续研究"], ["dismiss", "停止非承诺关注"]] as const) {
+  for (const [action, label] of [["pause", "暂停研究"], ["resume", "继续研究"], ["dismiss", "停止非承诺关注"],
+    ["mute", "停止提醒"], ["unmute", "恢复提醒"], ["archive", "归档已处理事项"]] as const) {
     write(group.command(`${action} <id>`).description(label)).action((id, { scope, expected }) => {
       report(service().change(home(), scope, id, Number(expected), { action }));
     });

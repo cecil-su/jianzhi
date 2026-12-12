@@ -6,7 +6,7 @@ function visible(view: View, row: RecordInfo) {
   return row.visibleAt <= view.now && row.learnedAt <= view.now;
 }
 
-function head(view: View, ref: string) {
+export function head(view: View, ref: string) {
   return view.rows.find(r => r.ref === ref && visible(view, r));
 }
 
@@ -47,7 +47,7 @@ export function project(view: View, r: FocusRevision): FocusItem {
   const row = view.rows.find(v => v.eventKey === r.origin.eventKey && v.ref === r.origin.ref &&
     v.sequence === r.origin.sequence && visible(view, v));
   if (!row || view.instance !== r.origin.instance) throw new Error("关注依据不可用。");
-  const stale: string[] = [];
+  const stale: FocusItem["stale"] = [];
   const quotes: FocusItem["quotes"] = {};
   for (const key of ["origin", "activation", "resolution", "progress"] as const) {
     const evidence = r[key];
@@ -61,7 +61,7 @@ export function project(view: View, r: FocusRevision): FocusItem {
     if (evidence && !current(view, evidence)) stale.push(key);
   }
   const resolved = r.resolution && !stale.length;
-  const links = r.dismissed || resolved ? [] : pending(view, r);
+  const links = r.dismissed || r.resolution ? [] : pending(view, r);
   const state = r.dismissed ? "dismissed" : resolved ? "resolved" : stale.length ? "review" :
     r.paused ? "dormant" : links.length ? "review" : r.spec.kind === "prediction" ? "candidate" :
     r.progress ? "exploring" : "observing";
@@ -73,6 +73,7 @@ export function project(view: View, r: FocusRevision): FocusItem {
 
 export function advance(view: View, route: Route, r: FocusRevision,
     input: Extract<FocusChange, { evidence: Pointer }>): FocusRevision {
+  delete r.archived;
   const evidence = cite(view, route, input.evidence);
   const row = head(view, evidence.ref);
   if (!row || view.body(row.id) !== input.quote) throw new Error("请逐字核对该修订的完整原文。");
@@ -96,7 +97,9 @@ export function advance(view: View, route: Route, r: FocusRevision,
   }
   const conditional = r.spec.kind === "commitment" && r.spec.condition;
   if (input.action === "activate") {
-    if (!conditional || (r.activation && (current(view, r.activation) || row.sequence <= r.activation.sequence))) throw new Error("没有待核验的生效前提。");
+    if (!conditional || (r.activation && (current(view, r.activation) || row.sequence <= r.activation.sequence))) {
+      throw new Error("没有待核验的生效前提。");
+    }
     delete r.resolution;
     return { ...r, activation: evidence };
   }

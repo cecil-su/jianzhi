@@ -91,7 +91,7 @@ function revisionLog<R extends { id: string; version: number; savedAt: string },
     const { streamId, view } = snapshot(db, route, now);
     const position = find(db, route);
     if (!position) throw new Error("经历流不可用。");
-    const schemaVersion = Number(db.prepare("PRAGMA user_version").get()?.user_version);
+    let schemaVersion = Number(db.prepare("PRAGMA user_version").get()?.user_version);
     const legacy = schemaVersion < (table === "focus_revisions" ? 5 : 4);
     const history = legacy ? [] : db.prepare(`SELECT topic,version,saved_at,content FROM ${table}
       WHERE stream_id=? ORDER BY saved_at,rowid`).all(streamId).map(row => ({
@@ -104,8 +104,14 @@ function revisionLog<R extends { id: string; version: number; savedAt: string },
         if (mode !== "write" || savedAt !== now || (history.at(-1)?.savedAt ?? "") > now) {
           throw new Error("历史只读或本地时钟回退，未保存。");
         }
-        if (schemaVersion === 3) db.exec(mindSchema);
-        if (legacy && table === "focus_revisions") db.exec(focusSchema);
+        if (schemaVersion === 3) {
+          db.exec(mindSchema);
+          schemaVersion = 4;
+        }
+        if (schemaVersion === 4 && table === "focus_revisions") {
+          db.exec(focusSchema);
+          schemaVersion = 5;
+        }
         db.prepare(`INSERT INTO ${table} VALUES(?,?,?,?,?)`)
           .run(streamId, id, version, now, JSON.stringify(content));
       },

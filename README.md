@@ -4,7 +4,7 @@
 
 在共同经历中理解彼此，在持续探索中共同成长。
 
-渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · 本地插件原型**支持原生经历、导入、关联回忆、历史回放和手动认知纠正。可以选用独立的模型程序进行单轮交流。持续认知、自主研究和跨设备迁移仍是后续目标。
+渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · 本地插件原型**支持原生经历、导入、关联回忆、历史回放、手动认知纠正和离线持续关注。可以选用独立的模型程序进行单轮交流。自动认知更新、自主研究和跨设备迁移仍是后续目标。
 
 根包负责应用装配，`packages/` 提供内核、能力协议和 CLI，`plugins/builtin/` 提供存储、记忆、检索、认知与持续关注。默认通过 Cordis 组合内置能力，外部插件数量为零时仍可使用。SQLite 初始结构为 3，首次保存认知时升级为 4，首次写入关注时升级为 5。参见[技术架构](docs/03-技术架构.md)。
 
@@ -84,3 +84,26 @@ node dist/index.js mind show --json
 ```json
 {"domain":"personal","kind":"inference","text":"可能喜欢做饭","evidence":{"source":"local","scope":"main","instance":"local","ref":"meal","sequence":1,"eventKey":"REPLACE"}}
 ```
+
+## 持续关注（离线）
+
+以下命令使用仓库外、全新的试验目录。首次建立关注会把数据库升级到 5，旧程序无法打开，使用已有目录前先备份。演示只记录合成回执，不操作外部系统。
+
+```bash
+export JIANZHI_HOME="$(mktemp -d)"
+node dist/index.js init
+node dist/index.js remember "只在本轮开启，随后恢复" --ref trial
+node dist/index.js focus add restore commitment --ref trial --sequence 1 --owner "测试者" --condition "实际开启" --close-when "核对恢复回执"
+node dist/index.js remember "已开启" --ref opened --link trial
+node dist/index.js focus inbox
+node dist/index.js focus activate restore "已开启" --ref opened --sequence 2 --expected 2
+node dist/index.js remember "已核对恢复" --ref receipt --link trial
+node dist/index.js focus resolve restore "已核对恢复" --ref receipt --sequence 3 --expected 3
+node dist/index.js focus archive restore --expected 4
+node dist/index.js focus show restore
+```
+
+- `--sequence` 取自 remember 的经历序号，`--expected` 取自最近一次 focus 操作的关注版本。只读查看用 `focus show [id]`。手动提取新线索用 `focus inbox`，本次返回的每项版本递增一次。没有新线索时不写入。
+- `focus add <id> <kind>` 也支持 question、opportunity、prediction，这三类省略责任方、前提与关闭条件。承诺只有在确实无前提时才省略 --condition。可用 --scope 区分本地范围。
+- `focus progress` 和 `focus activate` 的参数相同，分别核对进度与生效前提。用 `focus rebind` 复核同一原始引用的新修订。操作者要亲自核对原文及回执含义。
+- `focus mute/unmute` 控制提醒，`pause/resume` 控制研究，`dismiss` 停止非承诺事项，`archive` 归档已处理事项，`revoke` 撤销该项关注的使用。每次选一个子命令，例如 `focus mute restore --expected 1`。详见[状态和使用边界](docs/06-自主思考与持续关注.md)。
