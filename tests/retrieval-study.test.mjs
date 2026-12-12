@@ -86,6 +86,20 @@ test("retrieval study: paired replay of fixed groups", async () => {
       }
     }
   }
+  const daily = reports["retrieval-everyday"], boundaries = reports["retrieval-boundaries"];
+  assert.deepEqual(daily.changes, {
+    gained: ["daily02", "daily04", "daily05"], lost: [], wrong: [], unnecessary: ["daily03"],
+  });
+  assert.deepEqual(boundaries.changes, {
+    gained: ["bound01", "bound02", "bound03", "bound06", "bound07", "bound08", "bound09"],
+    lost: [], wrong: [], unnecessary: [],
+  });
+  assert.deepEqual(boundaries.metrics.ranked,
+    { hit: 6, missed: 3, wrong: 0, correctSilence: 1, unnecessary: 3, bytes: 417 });
+  for (const result of [daily, boundaries]) {
+    assert.ok(result.cases.every(row => row.combined === row.checked));
+    assert.equal(result.metrics.candidate.hit, 0);
+  }
   assert.deepEqual(reports["shadow-independent"].changes.gained, ["commute", "caption"]);
   assert.deepEqual(reports["shadow-followup"].changes.gained, ["fern", "workbench"]);
   assert.deepEqual(reports["shadow-followup"].unavailable, ["harness", "backdrop", "court"]);
