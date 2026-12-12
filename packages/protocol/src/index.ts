@@ -54,6 +54,7 @@ export interface WriteView {
   has(ref: string): boolean;
 }
 export interface ReadView {
+  instance: string;
   rows: RecordInfo[]; // newest visible records first
   body(id: number): string;
   candidates(needle: string): ReadonlySet<number> | null; // null means scan all
@@ -83,3 +84,5 @@ export type RecallResult = Route & {
 export interface Retrieval {
   recall(home: string, route: Route, query: string, at?: string, isRef?: boolean): RecallResult;
 }
+
+export type { Citation, Candidate, Checked, Mind } from "./mind.js";

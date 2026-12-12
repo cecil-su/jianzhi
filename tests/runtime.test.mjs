@@ -70,6 +70,7 @@ function volatileStorage(onClose) {
           if (!stream) throw new Error("missing stream");
           const visible = stream.records.filter(r => !at || r.visibleAt <= at);
           return select({
+            instance: stream.position.instance,
             rows: visible.map(({ body, ...meta }) => meta),
             body: id => visible.find(r => r.id === id).body,
             candidates: () => null,

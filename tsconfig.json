@@ -26,6 +26,9 @@
       "path": "./plugins/builtin/memory"
     },
     {
+      "path": "./plugins/builtin/mind"
+    },
+    {
       "path": "./plugins/builtin/retrieval"
     }
   ]

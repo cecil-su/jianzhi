@@ -69,7 +69,7 @@ const storage: Storage = {
   },
   read(home, route, asOf, select) {
     return withMemory(home, false, db => {
-      const stream = db.prepare("SELECT id FROM streams WHERE source=? AND scope=?").get(route.source, route.scope);
+      const stream = db.prepare("SELECT id,instance FROM streams WHERE source=? AND scope=?").get(route.source, route.scope);
       if (!stream) throw new Error("该来源和范围尚无经历。");
       const streamId = Number(stream.id);
       const rows = db.prepare(`SELECT r.id,r.ref,r.kind,r.sequence,r.related,e.event_key AS eventKey,
@@ -80,6 +80,7 @@ const storage: Storage = {
       const body = db.prepare(`SELECT r.body FROM records r JOIN events e USING(stream_id,sequence)
         WHERE r.stream_id=? AND r.id=? AND (? IS NULL OR e.visible_at<=?)`);
       return select({
+        instance: String(stream.instance),
         rows,
         body(id) {
           const value = body.get(streamId, id, asOf, asOf)?.body;
