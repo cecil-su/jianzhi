@@ -123,8 +123,11 @@ function score(shadow, batch, frozen) {
       if (reordered && same(reordered, truth)) r.answerReordered++;
     }
     const withheld = related && typeof truth === "object" ? masked[truth.sequence] : null;
-    const row = { id, withheld, expected: truth.sequence ?? "silent", first: first?.sequence ?? null,
-      pool: pool.map(e => e.sequence), reordered: reordered?.sequence ?? null, found, selected: {} };
+    const row = {
+      id, withheld, match: choices.aligned?.match ?? null, expected: truth.sequence ?? "silent",
+      first: first?.sequence ?? null, pool: pool.map(e => e.sequence),
+      reordered: reordered?.sequence ?? null, found, selected: {},
+    };
     for (const [arm, choice] of Object.entries(choices)) {
       const m = result.metrics[arm] ??= { hit: 0, missed: 0, wrong: 0, correctSilence: 0, unnecessary: 0,
         relatedError: related ? 0 : null, abstained: related ? 0 : null, paired: related ? 0 : null, bytes: 0 };
@@ -155,6 +158,14 @@ export function changes(rows, before, after) {
   };
 }
 
+// Post-hoc ceiling for a single monotone threshold, keeping the ranking and
+// choices fixed. This uses outcomes; it must never provide a score to search.
+export function errorFreeCeiling(rows) {
+  const errors = rows.filter(row => row.aligned === "wrong" || row.aligned === "unnecessary");
+  const largestError = Math.max(-Infinity, ...errors.map(row => row.match));
+  return rows.filter(row => row.aligned === "hit" && row.match > largestError).map(row => row.id);
+}
+
 export async function supportStudy({ regressionOnly = false } = {}) {
   const batch = cases(regressionOnly);
   using root = mkdtempDisposableSync(join(tmpdir(), "jianzhi-support-"));
@@ -169,15 +180,18 @@ export async function supportStudy({ regressionOnly = false } = {}) {
 }
 
 if (import.meta.main) {
-  for (const [group, { retrieval, metrics, rows }] of Object.entries(await supportStudy())) {
+  const reports = await supportStudy();
+  for (const [group, { retrieval, metrics, rows }] of Object.entries(reports)) {
     console.log(group, retrieval);
     console.table(metrics);
     if (group === "regression") continue;
     const ids = columns => Object.values(columns).map(n => n ?? "-").join("/");
-    console.table(rows.map(({ selected, withheld, ...row }) => ({
-      ...row, selected: ids(selected), withheld: withheld && ids(withheld),
+    console.table(rows.map(({ selected, withheld, match, ...row }) => ({
+      ...row, match: match?.toFixed(4) ?? "-", selected: ids(selected), withheld: withheld && ids(withheld),
     })));
     console.log("aligned vs lexical", changes(rows, "lexical", "aligned"));
     console.log("supported vs aligned", changes(rows, "aligned", "supported"));
   }
+  const fresh = [...reports.paraphrase.rows, ...reports.confusion.rows];
+  console.log("post-hoc, maximum retained hits with no wrong or unnecessary choices", errorFreeCeiling(fresh));
 }

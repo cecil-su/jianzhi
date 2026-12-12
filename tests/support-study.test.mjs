@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSearch } from "./support-search.mjs";
-import { examples, supportStudy } from "./support-study.mjs";
+import { changes, errorFreeCeiling, examples, supportStudy } from "./support-study.mjs";
 
 const search = createSearch(examples);
 const passages = texts => texts.map((text, i) => ({ text, evidence: i + 1 }));
@@ -47,15 +47,43 @@ test("support controls: no evidence, cutoff ties and byte budget", () => {
 test("support replay: the same eligible sources, bounded shortlist, no removed source in any arm", async () => {
   const reports = await supportStudy();
   assert.deepEqual(Object.keys(reports), ["regression", "paraphrase", "confusion"]);
+  const { paraphrase, confusion } = reports;
+  const fresh = [...paraphrase.rows, ...confusion.rows];
+  assert.deepEqual(changes(fresh, "lexical", "aligned"), {
+    gained: ["conf04"], lost: [], introduced: [], prevented: ["conf14"],
+  });
+  assert.deepEqual(changes(fresh, "aligned", "supported"), {
+    gained: [], lost: ["para16", "conf04", "conf06", "conf08", "conf11", "conf18"], introduced: [],
+    prevented: ["para01", "para03", "para07", "para12", "para14", "para17", "conf03", "conf07",
+      "conf09", "conf10", "conf12", "conf15", "conf16"],
+  });
+  assert.deepEqual(fresh.filter(r => r.first !== r.reordered).map(r => r.id), ["para04"]);
+  assert.deepEqual(errorFreeCeiling(fresh), ["para08", "conf01", "conf02"]);
+  const coach = fresh.find(r => r.id === "conf02");
+  assert.equal(coach.selected.supported, 1);
+  assert.equal(coach.withheld.supported, 5);
   for (const [group, { retrieval, metrics, rows }] of Object.entries(reports)) {
     const { known, unknown, evidence, unavailable } = retrieval;
     const old = group === "regression";
     assert.deepEqual([known, unknown, evidence, unavailable], old ? [80, 7, 53, 6] : [17, 1, 11, 0]);
     assert.equal(rows.length, known);
+    if (!old) {
+      const { relevantFirst, answerFirst, answerInPool, answerReordered } = retrieval;
+      const spoken = group === "paraphrase";
+      assert.deepEqual([relevantFirst, answerFirst, answerInPool, answerReordered],
+        spoken ? [17, 5, 11, 6] : [17, 7, 11, 7]);
+      const totals = Object.values(metrics).map(m => [m.hit, m.wrong, m.unnecessary, m.abstained, m.paired]);
+      assert.deepEqual(totals, spoken
+        ? [[2, 2, 0, 9, 2], [2, 5, 4, 1, 0], [2, 5, 4, 0, 0], [1, 2, 1, 8, 1]]
+        : [[3, 1, 1, 6, 3], [6, 3, 6, 4, 2], [7, 3, 5, 4, 3], [2, 1, 0, 9, 1]]);
+    }
     for (const m of Object.values(metrics)) {
       assert.equal(m.hit + m.wrong + m.missed, evidence);
       assert.equal(m.unnecessary + m.correctSilence, known - evidence);
-      if (!old) assert.ok(m.paired <= m.hit && m.paired <= m.abstained && m.abstained <= evidence);
+      if (!old) {
+        assert.equal(m.relatedError, m.wrong + m.unnecessary);
+        assert.ok(m.paired <= m.hit && m.paired <= m.abstained && m.abstained <= evidence);
+      }
     }
     for (const row of rows) {
       assert.ok(row.pool.length <= 3 && new Set(row.pool).size === row.pool.length);
