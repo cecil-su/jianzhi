@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { destination } from "@jianzhi/protocol";
 import { startApplication } from "../dist/app.js";
 import { fingerprint, predict, sha } from "./shadow-fixture.mjs";
+import { refine } from "./retrieval-constraints.mjs";
 import { rank } from "./retrieval-rank.mjs";
 
 const files = {
@@ -16,13 +17,16 @@ const files = {
   "retrieval-everyday": "d183a14d432567ba7f97bd361c5e01b60d1358a5163272c5cd9e1744d7b86620",
   "retrieval-boundaries": "4bbda7624e47d783e1563809ead8366065cd1628a3f7ff8fbeeb4cb22ff2d0b8",
 };
+const second = {
+  "retrieval-attributes": "a916dd9659f7e15b1e9cc3ef47a9c1cf5317ccf467678c268a3bb3cbafbad3f5",
+  "retrieval-relations": "31a4d50c34c1bd612275fb1304f123a132797bb2e7e4a392c6d8807edfd3dbe0",
+};
 
 function fixtures(development) {
   const ids = new Set(), queries = new Set();
   const batch = [];
-  for (const [group, digest] of Object.entries(files)) {
-    const fresh = group.startsWith("retrieval-");
-    if (development && fresh) continue;
+  for (const [group, digest] of Object.entries(development ? files : { ...files, ...second })) {
+    const fresh = Object.hasOwn(second, group);
     const file = new URL(`./fixtures/${group}.json`, import.meta.url);
     const data = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
     assert.equal(sha(data), digest, group);
@@ -53,7 +57,8 @@ export function eligible(mind, home, at) {
 function simulate(app, root, sample, split) {
   const receipt = predict(app, sample, split, root);
   const passages = eligible(app.require("mind"), receipt.home, receipt.savedAt);
-  const proposals = rank(fingerprint(sample.query), passages);
+  const query = fingerprint(sample.query);
+  const proposals = { ...rank(query, passages), ...refine(query, passages) };
   return { receipt, proposals, available: passages.map(p => p.evidence) };
 }
 
@@ -69,14 +74,14 @@ function grade(choice, truth) {
   return same(choice.evidence, truth) ? "hit" : "wrong";
 }
 
-function compare(rows) {
+function compare(rows, before, after) {
   const changed = (status, arm, other) => rows.filter(r =>
     r[arm] === status && r[other] !== status).map(r => r.id);
   return {
-    gained: changed("hit", "combined", "candidate"),
-    lost: changed("hit", "candidate", "combined"),
-    wrong: changed("wrong", "combined", "candidate"),
-    unnecessary: changed("unnecessary", "combined", "candidate"),
+    gained: changed("hit", after, before),
+    lost: changed("hit", before, after),
+    wrong: changed("wrong", after, before),
+    unnecessary: changed("unnecessary", after, before),
   };
 }
 
@@ -112,7 +117,13 @@ function evaluate(shadow, batch, frozen) {
     }
     report.cases.push(row);
   }
-  for (const result of Object.values(results)) result.changes = compare(result.cases);
+  for (const result of Object.values(results)) {
+    result.changes = compare(result.cases, "candidate", "combined");
+    result.second = compare(result.cases, "combined", "refined");
+    result.second.prevented = result.cases.filter(r =>
+      (r.combined === "unnecessary" || r.combined === "wrong") &&
+      r.refined !== "wrong" && r.refined !== "unnecessary").map(r => r.id);
+  }
   return results;
 }
 
@@ -136,6 +147,7 @@ if (import.meta.main) {
     console.table(result.metrics);
     console.table(result.cases);
     console.log("combined vs candidate", result.changes);
+    console.log("refined vs combined", result.second);
     if (result.errors.length) console.table(result.errors);
   }
 }

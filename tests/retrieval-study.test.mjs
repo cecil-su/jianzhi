@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { startApplication } from "../dist/app.js";
+import { refine } from "./retrieval-constraints.mjs";
 import { rank } from "./retrieval-rank.mjs";
 import { eligible, study } from "./retrieval-study.mjs";
 
@@ -72,8 +73,27 @@ test("retrieval controls: scope, confirmation, revision heads, duplicate evidenc
   }
 });
 
+test("retrieval controls: distinguish transfer direction and requested information", () => {
+  const passages = [
+    { text: "我把包裹寄给了小于。", evidence: 1 },
+    { text: "小杨把包裹寄给了我。", evidence: 2 },
+  ];
+  const incoming = refine("谁把包裹寄给我？", passages);
+  assert.equal(incoming.attribute, null);
+  assert.equal(incoming.direction.evidence, 2);
+  assert.equal(refine("我把包裹寄给谁了？", passages).refined.evidence, 1);
+  const where = [{ text: "临时车票放在背包里。", evidence: 3 }];
+  const price = refine("临时车票多少钱？", where);
+  assert.ok(price.direction);
+  assert.equal(price.attribute, null);
+  assert.equal(price.refined, null);
+  const when = [{ text: "临时车票周六到期。", evidence: 4 }];
+  assert.equal(refine("临时车票哪天到期？", [...where, ...when]).refined.evidence, 4);
+});
+
 test("retrieval study: paired replay of fixed groups", async () => {
   const reports = await study();
+  assert.equal(Object.keys(reports).length, 7);
   for (const [group, report] of Object.entries(reports)) {
     assert.equal(report.unknown, 1);
     for (const metric of Object.values(report.metrics)) {
@@ -81,12 +101,15 @@ test("retrieval study: paired replay of fixed groups", async () => {
       const silent = metric.correctSilence + metric.unnecessary;
       assert.equal(evidence + silent + report.unknown, report.cases.length);
       if (group.startsWith("retrieval-")) {
-        assert.deepEqual([evidence, silent], [9, 4]);
+        const second = ["retrieval-attributes", "retrieval-relations"].includes(group);
+        assert.deepEqual([evidence, silent], second ? [10, 5] : [9, 4]);
         assert.deepEqual(report.unavailable, []);
       }
     }
   }
   const daily = reports["retrieval-everyday"], boundaries = reports["retrieval-boundaries"];
+  assert.deepEqual(daily.second.prevented, ["daily03"]);
+  assert.deepEqual(boundaries.second.gained, ["bound04", "bound05"]);
   assert.deepEqual(daily.changes, {
     gained: ["daily02", "daily04", "daily05"], lost: [], wrong: [], unnecessary: ["daily03"],
   });
