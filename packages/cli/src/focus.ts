@@ -5,12 +5,21 @@ import type { Command } from "commander";
 function format(item: FocusItem) {
   const { id, version, title, spec, origin, state } = item;
   const labels = { commitment: "承诺", question: "未决问题", opportunity: "机会", prediction: "预测" };
-  const states = { observing: "跟进中", candidate: "候选", review: "待复核", dormant: "研究暂停", dismissed: "已停止" };
+  const states = { resolved: "有据关闭", exploring: "研究中", observing: "跟进中", candidate: "候选", review: "待复核", dormant: "研究暂停", dismissed: "已停止" };
   const lines = [`${id} v${version} · ${labels[spec.kind]} · ${states[state]}`,
     `${origin.scope}/${origin.ref} #${origin.sequence} · ${title}`];
   if (spec.kind === "commitment") {
     lines.push(`责任：${spec.owner} · 前提：${spec.condition ?? "无"} · 关闭条件：${spec.closeWhen}`);
   }
+  const next = { "verify-condition": "先核实前提是否成立", "verify-outcome": "等待完成回执",
+    review: "复核新证据", wait: "等待新线索", none: "无需跟进" };
+  for (const [role, key] of [["上次进度", "progress"], ["生效依据", "activation"], ["完成依据", "resolution"]] as const) {
+    const citation = item[key];
+    if (citation) lines.push(`${role}：${citation.ref} #${citation.sequence} · ${item.quotes[key]}`);
+  }
+  if (item.stale.length) lines.push(`依据已修订：${item.stale.join(", ")}`);
+  for (const c of item.pending) lines.push(`待核对：${c.ref} #${c.sequence}`);
+  lines.push(next[item.next]);
   return lines.join("\n");
 }
 
@@ -39,6 +48,16 @@ export function addFocusCommands(cli: Command, runtime: Runtime, home: () => str
           ...(closeWhen !== undefined && { closeWhen }) },
       }));
     });
+
+  for (const [action, label] of [["activate", "核验生效前提"], ["progress", "记录研究进度"],
+    ["resolve", "人工核实完成回执"], ["rebind", "重新核对已修订的原始经历"]] as const) {
+    cite(write(group.command(`${action} <id> <quote>`).description(label)))
+      .action((id, quote, { scope, ref, sequence, expected }) => {
+        report(service().change(home(), scope, id, Number(expected), {
+          action, evidence: { ref, sequence: Number(sequence) }, quote,
+        }));
+      });
+  }
 
   for (const [action, label] of [["pause", "暂停研究"], ["resume", "继续研究"], ["dismiss", "停止非承诺关注"]] as const) {
     write(group.command(`${action} <id>`).description(label)).action((id, { scope, expected }) => {

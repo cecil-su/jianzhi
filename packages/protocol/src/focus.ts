@@ -7,6 +7,7 @@ export type FocusSpec =
 export type Pointer = { ref: string; sequence: number };
 export type FocusChange =
   | { action: "add"; spec: FocusSpec; origin: Pointer }
+  | { action: "activate" | "progress" | "resolve" | "rebind"; evidence: Pointer; quote: string }
   | { action: "pause" | "resume" | "dismiss" };
 
 export type FocusRevision = {
@@ -16,13 +17,20 @@ export type FocusRevision = {
   action: FocusChange["action"];
   spec: FocusSpec;
   origin: Citation;
+  activation?: Citation;
+  progress?: Citation;
+  resolution?: Citation;
   paused: boolean;
   dismissed: boolean;
 };
 
 export type FocusItem = FocusRevision & {
   title: string;
-  state: "observing" | "candidate" | "dormant" | "dismissed" | "review";
+  pending: Citation[];
+  quotes: Partial<Record<"progress" | "activation" | "resolution", string>>;
+  stale: string[];
+  next: "verify-condition" | "verify-outcome" | "review" | "wait" | "none";
+  state: "resolved" | "exploring" | "observing" | "candidate" | "dormant" | "dismissed" | "review";
 };
 
 export interface Focus {

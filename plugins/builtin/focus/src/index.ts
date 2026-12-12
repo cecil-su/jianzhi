@@ -1,9 +1,9 @@
+import { advance, cite, project, type View } from "./evidence.js";
 import { defineComponent } from "@jianzhi/kernel";
-import { destination, name, sensitive, type Citation, type Focus, type FocusChange, type FocusItem,
-  type FocusRevision, type Pointer, type RevisionLog, type Route, type Storage } from "@jianzhi/protocol";
+import { destination, name, sensitive, type Focus, type FocusChange,
+  type FocusRevision, type Route, type Storage } from "@jianzhi/protocol";
 import { z } from "zod";
 
-type View = RevisionLog<FocusRevision>;
 const text = z.string().trim().min(1).max(1024).refine(s => !s.includes("\0"));
 const pointer = z.strictObject({ ref: name, sequence: z.int().positive() });
 const spec = z.union([
@@ -12,29 +12,10 @@ const spec = z.union([
 ]);
 const change = z.union([
   z.strictObject({ action: z.literal("add"), spec, origin: pointer }),
+  z.strictObject({ action: z.enum(["activate", "progress", "resolve", "rebind"]),
+    evidence: pointer, quote: z.string().min(1).max(262144) }),
   z.strictObject({ action: z.enum(["pause", "resume", "dismiss"]) }),
 ]);
-
-function head(view: View, ref: string) {
-  return view.rows.find(r => r.ref === ref && r.visibleAt <= view.now && r.learnedAt <= view.now);
-}
-
-function cite(view: View, route: Route, { ref, sequence }: Pointer): Citation {
-  const row = head(view, ref);
-  if (!row || row.kind !== "experience" || row.sequence !== sequence) {
-    throw new Error("请指定本范围当前可见的原生经历修订。");
-  }
-  return { ...route, instance: view.instance, ref, sequence, eventKey: row.eventKey };
-}
-
-function project(view: View, r: FocusRevision): FocusItem {
-  const row = view.rows.find(v => v.eventKey === r.origin.eventKey && v.ref === r.origin.ref &&
-    v.sequence === r.origin.sequence && v.visibleAt <= view.now && v.learnedAt <= view.now);
-  if (!row || view.instance !== r.origin.instance) throw new Error("关注依据不可用。");
-  const state = r.dismissed ? "dismissed" : head(view, row.ref) !== row ? "review" :
-    r.paused ? "dormant" : r.spec.kind === "prediction" ? "candidate" : "observing";
-  return { ...r, title: view.body(row.id), state };
-}
 
 function update(view: View, route: Route, id: string, previous: FocusRevision | undefined,
     input: FocusChange): FocusRevision {
@@ -44,6 +25,8 @@ function update(view: View, route: Route, id: string, previous: FocusRevision | 
     return { ...stamp, spec: input.spec, origin: cite(view, route, input.origin), paused: false, dismissed: false };
   }
   if (!previous || previous.dismissed) throw new Error("关注不存在或已停止。");
+  if (project(view, previous).state === "resolved") throw new Error("关注已解决。");
+  if ("evidence" in input) return advance(view, route, { ...previous, ...stamp }, input);
   if (input.action === "dismiss") {
     if (previous.spec.kind === "commitment") throw new Error("承诺需要可核验的关闭依据。");
     return { ...previous, ...stamp, dismissed: true };
