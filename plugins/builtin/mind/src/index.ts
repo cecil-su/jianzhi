@@ -1,3 +1,4 @@
+import { extraction } from "./extract.js";
 import { historyService } from "./history.js";
 import { defineComponent } from "@jianzhi/kernel";
 import type { Mind } from "@jianzhi/protocol";
@@ -9,8 +10,15 @@ export const mind = defineComponent({
   inject: ["storage"],
   apply(ctx) {
     const storage = ctx.storage;
+    const lifetime = new AbortController();
+    ctx.effect(() => () => lifetime.abort());
     const service: Mind = {
       ...historyService(storage),
+      extract: extraction(storage, lifetime.signal),
+      personal(home, route, at) {
+        return service.review(home, route, at)
+          .filter(r => r.domain === "personal" && r.state === "confirmed");
+      },
       check(home, route, input, at) {
         const time = cutoff(at);
         if (storage.journal) {

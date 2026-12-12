@@ -105,6 +105,8 @@ const storage: Storage = {
     return withMemory(home, mode === "write", db => {
       const now = new Date().toISOString();
       const { streamId, view } = snapshot(db, route, now);
+      const position = find(db, route);
+      if (!position) throw new Error("经历流不可用。");
       const legacy = db.prepare("PRAGMA user_version").get()?.user_version === 3;
       const history = legacy ? [] : db.prepare(`SELECT topic,version,saved_at,content FROM mind_revisions
         WHERE stream_id=? ORDER BY saved_at,rowid`).all(streamId).map(row => ({
@@ -112,7 +114,7 @@ const storage: Storage = {
           version: Number(row.version), savedAt: String(row.saved_at),
         }));
       return action({
-        ...view, now, history,
+        ...view, position, now, history,
         append({ id, version, savedAt, ...content }) {
           if (mode !== "write" || savedAt !== now || (history.at(-1)?.savedAt ?? "") > now) {
             throw new Error("认知只读或本地时钟回退，未保存。");

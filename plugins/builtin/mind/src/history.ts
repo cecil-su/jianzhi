@@ -7,8 +7,11 @@ function claim({ domain, kind, text, evidence, interval, basedOn }: Candidate): 
   return { domain, kind, text, evidence, ...(basedOn ? { basedOn } : {}), ...(interval ? { interval } : {}) };
 }
 
-function commit(view: Journal, route: Route, id: string, expected: number, input: unknown, options: { confirmed?: true; restoredFrom?: number } = {}) {
-  if (!name.safeParse(id).success || sensitive.test(id)) throw new Error("认知标识无效。");
+export function commit(view: Journal, route: Route, id: string, expected: number, input: unknown,
+    options: Pick<Revision, "confirmed" | "restoredFrom" | "model"> = {}) {
+  if (!name.safeParse(id).success || sensitive.test(id) || !Number.isSafeInteger(expected) || expected < 0) {
+    throw new Error("认知标识或预期版本无效。");
+  }
   const checked = check(view, route, input, view.now);
   const last = view.history.findLast(r => r.id === id);
   checkParent(view, id, checked);
@@ -59,7 +62,9 @@ export function historyService(storage: Storage): Pick<Mind, "review" | "confirm
       return journal(home, route, "write", view => {
         const old = view.history.find(r => r.id === id && r.version === version);
         if (!old || version >= expected) throw new Error("请指定已有旧版本。");
-        return commit(view, route, id, expected, claim(old), { restoredFrom: version, ...(old.confirmed ? { confirmed: true } : {}) });
+        return commit(view, route, id, expected, claim(old), {
+          restoredFrom: version, ...(old.confirmed ? { confirmed: true } : {}), ...(old.model ? { model: old.model } : {}),
+        });
       });
     },
   };

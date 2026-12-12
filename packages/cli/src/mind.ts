@@ -13,8 +13,11 @@ export function addMindCommands(cli: Command, runtime: Runtime, home: () => stri
 
   scoped(group.command("show [id]").description("查看当前和历史判断及依据"))
     .option("--at <time>", "按本地获知时间回放，须含时区")
-    .action((id, { source, scope, at }) => {
-      const items = service().review(home(), destination(source, scope), at).filter(r => !id || r.id === id);
+    .option("--personal", "仅看时点内有效的已确认个人判断")
+    .action((id, { source, scope, at, personal }) => {
+      const route = destination(source, scope);
+      const values = personal ? service().personal(home(), route, at) : service().review(home(), route, at);
+      const items = values.filter(r => !id || r.id === id);
       const labels = { confirmed: "用户确认", candidate: "候选", review: "待复核", superseded: "已取代", outside: "区间外" };
       show({ source, scope, items }, items.map(r => [
         `${r.id} v${r.version} · ${labels[r.state]} · ${r.domain}/${r.kind} · ${r.savedAt}`,

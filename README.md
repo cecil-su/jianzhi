@@ -6,7 +6,7 @@
 
 渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · 本地插件原型**支持原生经历、导入、关联回忆、历史回放和手动认知纠正。可以选用独立的模型程序进行单轮交流。持续认知、自主研究和跨设备迁移仍是后续目标。
 
-根包负责应用装配，`packages/` 提供内核、能力协议和 CLI，`plugins/builtin/` 提供存储、记忆及检索。默认通过 Cordis 组合内置能力，外部插件数量为零时仍可使用。SQLite 初始结构为 3，首次保存认知时升级为 4。参见[技术架构](docs/03-技术架构.md)。
+根包负责应用装配，`packages/` 提供内核、能力协议和 CLI，`plugins/builtin/` 提供存储、记忆、检索及认知。默认通过 Cordis 组合内置能力，外部插件数量为零时仍可使用。SQLite 初始结构为 3，首次保存认知时升级为 4。参见[技术架构](docs/03-技术架构.md)。
 
 **接手开发：** [当前进度和下一项验收](docs/10-开发路线.md) · [Codex Cloud 环境与首个任务示例](docs/13-云端开发与交接.md) · [工程约定](AGENTS.md)
 
@@ -77,7 +77,7 @@ node dist/index.js mind confirm cook "以后只在周日做饭" --ref change --s
 node dist/index.js mind show --json
 ```
 
-用 `mind show [id] --at <含时区时间>` 回放，`mind restore <id> <旧版本> --expected <当前版本>` 追加恢复。仅当旧依据仍有效才可恢复。首次保存会升级数据库，旧版程序无法打开，使用已有目录前先备份。
+用 `mind show --personal` 仅查看有效的已确认个人判断。用 `mind show [id] --at <含时区时间>` 回放，`mind restore <id> <旧版本> --expected <当前版本>` 追加恢复。仅当旧依据仍有效才可恢复。首次保存会升级数据库，旧版程序无法打开，使用已有目录前先备份。
 
 `mind propose <id> --expected 0` 从标准输入读一条候选，示例结构如下。将 eventKey 替换为 `recall meal --ref --json` 返回的对应事件键。非默认流需同时指定 --source、--scope 并匹配 cursor 的 instance。候选不能自我确认。见[认知合同](docs/05-记忆与认知.md)。
 

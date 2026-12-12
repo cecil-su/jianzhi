@@ -155,3 +155,124 @@ test("one Saturday exception has its own half-open interval and cannot overwrite
   assert.equal(items[1].state, from <= except.savedAt && except.savedAt < until ? "confirmed" : "outside");
   assert.equal(items[1].interval.until, "2026-12-12T16:00:00.000Z");
 });
+
+function simulated(model, propose, permits = () => true) {
+  return [{ model, propose }, { permits, signal: new AbortController().signal }];
+}
+
+test("one authorized quote per proposal; provider cannot confer confirmation or replace it", async t => {
+  const { home, mind, observe } = await fixture(t);
+  const note = observe("food", "我自己准备午餐");
+  const secret = observe("private", "不发送其他记录");
+  const request = { evidence: note.evidence, id: "food", domain: "personal", expected: 0, model: "sim1" };
+  const run = provider => mind.extract(home, route, request, ...provider);
+  let calls = 0;
+  const propose = async (...args) => {
+    assert.deepEqual(args, [note.text]);
+    calls++;
+    return { text: "可能喜欢做饭" };
+  };
+  await assert.rejects(run(simulated("sim1", propose, () => false)));
+  await assert.rejects(run(simulated("sim2", propose)));
+  await assert.rejects(mind.extract(home, destination("local", "office"), request, ...simulated("sim1", propose)));
+  assert.equal(calls, 0);
+  const forged = { model: "sim1", permits: () => true, propose };
+  await assert.rejects(mind.extract(home, route, request, forged,
+    { signal: new AbortController().signal, permits: () => false }));
+  assert.equal(calls, 0);
+  await assert.rejects(run(simulated("sim1", async () => { throw new Error("private"); })),
+    err => !err.message.includes("private"));
+  for (const extra of [{ confirmed: true }, { evidence: secret.evidence }, { kind: "observation" }, { allow: true }]) {
+    await assert.rejects(run(simulated("sim1", async () => ({ text: "重述", ...extra }))));
+  }
+  assert.equal(await run(simulated("sim1", async () => null)), null);
+  assert.deepEqual(mind.history(home, route), []);
+  const result = await run(simulated("sim1", propose, r => r.evidence.eventKey === note.evidence.eventKey));
+  assert.equal(result.author, "ai");
+  assert.equal(result.model, "sim1");
+  assert.deepEqual(mind.personal(home, route), []);
+  const confirmed = mind.confirm(home, "main", "food", 1, feedback(note));
+  const second = simulated("sim2", propose);
+  await assert.rejects(mind.extract(home, route, { ...request, expected: 2, model: "sim2" }, ...second));
+  assert.equal(calls, 1);
+  await mind.extract(home, route, { ...request, id: "other", model: "sim2" }, ...second);
+  assert.equal(calls, 2);
+  assert.deepEqual(mind.personal(home, route).map(r => r.text), [confirmed.text]);
+});
+
+for (const change of ["revoke", "cursor", "decision", "dispose"]) {
+  test(`discard a late proposal on ${change} without holding a write transaction`, async t => {
+    const { runtime, home, mind, observe } = await fixture(t);
+    const note = observe("test", "合成原文");
+    const input = { model: "mock", domain: "personal", evidence: note.evidence, expected: 0, id: "test" };
+    let allowed = true;
+    const provider = simulated("mock", async () => {
+      if (change === "revoke") allowed = false;
+      if (change === "cursor") observe("test", "更正");
+      if (change === "decision") mind.confirm(home, "main", "test", 0, feedback(note));
+      if (change === "dispose") await runtime.dispose();
+      return { text: "迟到的结论" };
+    }, () => allowed);
+    await assert.rejects(mind.extract(home, route, input, ...provider));
+    assert.equal(mind.history(home, route).length, change === "decision" ? 1 : 0);
+    assert.ok(!mind.history(home, route).some(r => r.model));
+  });
+}
+
+test("replay uses the exact Saturday boundaries and never promotes an exception to a permanent preference", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-11T12:00:00Z") });
+  const { home, mind, observe } = await fixture(t);
+  const interval = { from: "2026-12-12T00:00:00+08:00", until: "2026-12-13T00:00:00+08:00" };
+  mind.confirm(home, "main", "cook", 0, feedback(observe("meal", "周末自己做饭")));
+  mind.confirm(home, "main", "once", 0, feedback(observe("sat", "这周六例外"), interval));
+  const ids = at => mind.personal(home, route, at).map(r => r.id);
+  assert.deepEqual(ids(), ["cook"]);
+  t.mock.timers.setTime(Date.parse(interval.until));
+  assert.deepEqual(ids(interval.from), ["cook", "once"]);
+  assert.deepEqual(ids(interval.until), ["cook"]);
+});
+
+test("paired synthetic replay: top quote vs one confirmed topic under the same one-quote limit", async t => {
+  const { home, mind, runtime, observe } = await fixture(t);
+  const retrieval = runtime.require("retrieval");
+  const baseline = { hit: 0, misuse: 0, missing: 0, bytes: 0 };
+  const augmented = { ...baseline };
+  const extraction = { calls: 0, inputBytes: 0, outputBytes: 0 };
+  function score(total, quote, expected) {
+    total.bytes += Buffer.byteLength(quote ?? "");
+    if (!quote) total.missing++;
+    else if (quote === expected) total.hit++;
+    else total.misuse++;
+  }
+  function compare(query, expected) {
+    const top = retrieval.recall(home, route, query).records[0]?.body;
+    const current = mind.personal(home, route).find(r => r.id === "cook");
+    score(baseline, top, expected);
+    score(augmented, current?.quote ?? top, expected);
+  }
+  const original = observe("pref", "周末自己做饭");
+  mind.confirm(home, "main", "cook", 0, feedback(original));
+  compare("周末", original.text);
+  const next = observe("changed", "仅周日下厨");
+  mind.confirm(home, "main", "cook", 1, feedback(next));
+  compare("周末", next.text);
+  compare("用餐偏好", next.text);
+  const business = observe("order", "周末项目订餐");
+  const provider = simulated("mock", async quote => {
+    const reply = { text: "项目可能需要团餐" };
+    extraction.calls++;
+    extraction.inputBytes += Buffer.byteLength(quote);
+    extraction.outputBytes += Buffer.byteLength(JSON.stringify(reply));
+    return reply;
+  });
+  await mind.extract(home, route, { id: "work", domain: "business", model: "mock",
+    expected: 0, evidence: business.evidence }, ...provider);
+  compare("周末", next.text);
+  observe("other", "周末外部项目", "office");
+  assert.deepEqual(mind.personal(home, destination("local", "office")), []);
+  assert.deepEqual(mind.personal(home, route).map(r => r.id), ["cook"]);
+  t.diagnostic(JSON.stringify({ baseline, augmented, extraction }));
+  assert.deepEqual([baseline.hit, baseline.misuse, baseline.missing], [1, 2, 1]);
+  assert.deepEqual([augmented.hit, augmented.misuse, augmented.missing], [4, 0, 0]);
+  assert.equal(extraction.calls, 1);
+});

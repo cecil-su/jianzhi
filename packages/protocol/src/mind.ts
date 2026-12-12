@@ -1,4 +1,4 @@
-import type { ReadView, Route } from "./index.js";
+import type { Position, ReadView, Route } from "./index.js";
 
 export type Citation = Route & {
   instance: string;
@@ -33,7 +33,28 @@ export type Review = Revision & {
   quote: string;
 };
 
+export type Extraction = {
+  evidence: Citation;
+  domain: Candidate["domain"];
+  id: string;
+  expected: number;
+  model: string;
+};
+
+// Supplied by a trusted host, never deserialized from the model or its output.
+export interface ExtractionPolicy {
+  signal: AbortSignal;
+  permits(request: Extraction): boolean;
+}
+
+export interface Extractor {
+  model: string;
+  propose(quote: string): Promise<unknown>;
+}
+
 export interface Mind {
+  extract(home: string, route: Route, request: Extraction, provider: Extractor, policy: ExtractionPolicy): Promise<Revision | null>;
+  personal(home: string, route: Route, at?: string): Review[];
   confirm(home: string, scope: string, id: string, expected: number, feedback: Feedback): Revision;
   review(home: string, route: Route, at?: string): Review[];
   save(home: string, route: Route, id: string, expected: number, input: unknown): Revision;
@@ -46,11 +67,13 @@ export type Revision = Checked & {
   id: string;
   version: number;
   savedAt: string;
+  model?: string;
   confirmed?: true;
   restoredFrom?: number;
 };
 
 export interface Journal extends ReadView {
+  position: Position;
   now: string;
   history: Revision[]; // chronological, scoped to one stream
   append(revision: Revision): void;

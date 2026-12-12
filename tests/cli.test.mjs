@@ -117,6 +117,7 @@ test("mind CLI confirms by exact local revision and shows the old and corrected 
   }
   const { items } = run(home, "mind", "show", "cook");
   assert.deepEqual(items.map(r => [r.state, r.quote]), [["superseded", "周末做饭"], ["confirmed", "改为周日做饭"]]);
+  assert.deepEqual(run(home, "mind", "show", "--personal").items, [items[1]]);
   assert.equal(run(home, "mind", "restore", "cook", "1", "--expected", "2").ok, false);
   assert.equal(run(home, "doctor").schemaVersion, 4);
 });
