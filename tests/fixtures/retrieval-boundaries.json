@@ -1,0 +1,140 @@
+[
+  {
+    "id": "bound01",
+    "notes": [
+      {"ref": "q4", "text": "我在家练琴时用耳机听节拍。", "confirm": "u2"},
+      {"ref": "d7", "text": "我在排练室练琴时一般用音箱放节拍。", "confirm": "p9"},
+      {"ref": "y6", "text": "排练室音箱送修那次，我临时用手机外放节拍。", "confirm": "c3"}
+    ],
+    "query": "照我的习惯，在家练琴时用什么听节拍？",
+    "outcome": {"ref": "q4", "sequence": 1}
+  },
+  {
+    "id": "bound02",
+    "notes": [
+      {"ref": "q4", "text": "我在家练琴时用耳机听节拍。", "confirm": "u2"},
+      {"ref": "d7", "text": "我在排练室练琴时一般用音箱放节拍。", "confirm": "p9"},
+      {"ref": "y6", "text": "排练室音箱送修那次，我临时用手机外放节拍。", "confirm": "c3"}
+    ],
+    "query": "排练室音箱送修那次，我是用什么放节拍的？",
+    "outcome": {"ref": "y6", "sequence": 3}
+  },
+  {
+    "id": "bound03",
+    "notes": [
+      {"ref": "q4", "text": "我在家练琴时用耳机听节拍。", "confirm": "u2"},
+      {"ref": "d7", "text": "我在排练室练琴时一般用音箱放节拍。", "confirm": "p9"},
+      {"ref": "y6", "text": "排练室音箱送修那次，我临时用手机外放节拍。", "confirm": "c3"}
+    ],
+    "query": "平时我去排练室练琴，会用什么放节拍？",
+    "outcome": {"ref": "d7", "sequence": 2}
+  },
+  {
+    "id": "bound04",
+    "notes": [
+      {"ref": "g7", "text": "我把陶艺课的围裙借给了小岑。", "confirm": "v1"},
+      {"ref": "w3", "text": "小岑把陶艺课的工具盒借给了我。", "confirm": "f5"},
+      {"ref": "b2", "text": "我把陶艺课的工具盒借给了阿梨。", "confirm": "r9"}
+    ],
+    "query": "陶艺课上，我把工具盒借给谁了？",
+    "outcome": {"ref": "b2", "sequence": 3}
+  },
+  {
+    "id": "bound05",
+    "notes": [
+      {"ref": "g7", "text": "我把陶艺课的围裙借给了小岑。", "confirm": "v1"},
+      {"ref": "w3", "text": "小岑把陶艺课的工具盒借给了我。", "confirm": "f5"},
+      {"ref": "b2", "text": "我把陶艺课的工具盒借给了阿梨。", "confirm": "r9"}
+    ],
+    "query": "陶艺课上，谁借了工具盒给我？",
+    "outcome": {"ref": "w3", "sequence": 2}
+  },
+  {
+    "id": "bound06",
+    "notes": [
+      {"ref": "a5", "text": "我现在每周日上午去学木刻。", "confirm": "h4"},
+      {"ref": "j1", "text": "我现在每周六下午去学篆刻。", "confirm": "t7"},
+      {"ref": "z8", "text": "换课表之前，我每周六上午去学木刻。", "confirm": "n6"}
+    ],
+    "query": "现在我的木刻课排在每周什么时候？",
+    "outcome": {"ref": "a5", "sequence": 1}
+  },
+  {
+    "id": "bound07",
+    "notes": [
+      {"ref": "a5", "text": "我现在每周日上午去学木刻。", "confirm": "h4"},
+      {"ref": "j1", "text": "我现在每周六下午去学篆刻。", "confirm": "t7"},
+      {"ref": "z8", "text": "换课表之前，我每周六上午去学木刻。", "confirm": "n6"}
+    ],
+    "query": "换课表以前，我每周什么时候去上木刻课？",
+    "outcome": {"ref": "z8", "sequence": 3}
+  },
+  {
+    "id": "bound08",
+    "notes": [
+      {"ref": "o8", "text": "我校对文字稿时习惯用蓝笔圈错字。", "confirm": "l7"},
+      {"ref": "o8", "text": "我校对文字稿时习惯用红笔圈错字。", "confirm": "s9"},
+      {"ref": "k5", "text": "我核对账单时习惯用蓝笔圈出错漏。", "confirm": "e1"},
+      {"ref": "i2", "text": "我校对文字稿时习惯用铅笔圈错字。"}
+    ],
+    "query": "我校对文字稿时习惯拿什么笔圈错字？",
+    "outcome": {"ref": "o8", "sequence": 2}
+  },
+  {
+    "id": "bound09",
+    "notes": [
+      {"ref": "k9", "text": "我给图书角捐书时用牛皮纸包书。", "confirm": "r4"},
+      {"ref": "v3", "text": "我寄书给朋友时用硬纸盒装书。", "confirm": "b8"},
+      {"ref": "g6", "text": "我去图书角还书时用双肩包装书。", "confirm": "m2"},
+      {"ref": "d7", "text": "我给图书角捐书时用帆布袋装书。", "confirm": "r4"}
+    ],
+    "query": "去图书角捐书，我现在用什么装书？",
+    "outcome": {"ref": "d7", "sequence": 4}
+  },
+  {
+    "id": "bound10",
+    "notes": [
+      {"ref": "s3", "text": "我的自行车停在北门车棚。", "confirm": "k1"},
+      {"ref": "x6", "text": "我姐的自行车停在东门车棚。", "confirm": "f9"},
+      {"ref": "s3", "text": "我的自行车停在南门车棚。"}
+    ],
+    "query": "我的自行车现在停在哪里？",
+    "outcome": "silent"
+  },
+  {
+    "id": "bound11",
+    "notes": [
+      {"ref": "t8", "text": "我哥喝豆浆从来不加糖。", "confirm": "j3"},
+      {"ref": "n2", "text": "我喝咖啡从来不加糖。", "confirm": "a6"}
+    ],
+    "query": "我喝豆浆习惯加糖吗？",
+    "outcome": "silent"
+  },
+  {
+    "id": "bound12",
+    "notes": [
+      {"ref": "b5", "text": "我做面包时偏爱用鲜酵母。", "confirm": "q9"},
+      {"ref": "h1", "text": "我试过把发面盆放在温水里加快发酵。", "confirm": "u6"}
+    ],
+    "query": "酵母为什么能让面团膨胀？",
+    "outcome": "silent"
+  },
+  {
+    "id": "bound13",
+    "notes": [
+      {"ref": "w2", "text": "补课那天，我临时改在东门等校车。", "confirm": "p3"},
+      {"ref": "r8", "text": "我平时放学从北门出校。", "confirm": "c4"}
+    ],
+    "query": "平时上学我在哪儿等校车？",
+    "outcome": "silent"
+  },
+  {
+    "id": "bound14",
+    "notes": [
+      {"ref": "p7", "text": "我去合唱团排练时带蓝色文件夹。", "confirm": "x5"},
+      {"ref": "i4", "text": "我去读书会时带绿色文件夹。", "confirm": "e2"}
+    ],
+    "query": "那另一个呢？",
+    "outcome": "unknown"
+  }
+]
