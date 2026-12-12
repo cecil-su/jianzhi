@@ -1,6 +1,7 @@
 import { historyService } from "./history.js";
 import { defineComponent } from "@jianzhi/kernel";
 import type { Mind } from "@jianzhi/protocol";
+import { checkParent } from "./review.js";
 import { check, cutoff } from "./evidence.js";
 
 export const mind = defineComponent({
@@ -12,7 +13,18 @@ export const mind = defineComponent({
       ...historyService(storage),
       check(home, route, input, at) {
         const time = cutoff(at);
-        return storage.read(home, route, time, view => check(view, route, input, time));
+        if (storage.journal) {
+          return storage.journal(home, route, "read", view => {
+            const result = check(view, route, input, time);
+            checkParent(view, "", result, time);
+            return result;
+          });
+        }
+        return storage.read(home, route, time, view => {
+          const result = check(view, route, input, time);
+          if (result.basedOn) throw new Error("当前存储不支持认知历史。");
+          return result;
+        });
       },
     };
     ctx.provide("mind", service);

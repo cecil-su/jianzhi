@@ -11,8 +11,9 @@ export const candidate = z.strictObject({
   kind: z.enum(["observation", "inference"]),
   text: z.string().max(4096).refine(s => !!s.trim() && !s.includes("\0")),
   evidence: citation,
+  basedOn: z.strictObject({ id: name, version: z.int().positive() }).optional(),
   interval: z.strictObject({ from: instant, until: instant }).refine(v => v.from < v.until).optional(),
-});
+}).refine(v => !v.basedOn || v.kind === "inference");
 
 export function cutoff(at?: string) {
   if (at === undefined) return new Date().toISOString();

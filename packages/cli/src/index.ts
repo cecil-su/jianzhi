@@ -1,3 +1,4 @@
+import { addMindCommands } from "./mind.js";
 import { stripVTControlCharacters } from "node:util";
 import { ask, dataHome, type Runtime, syncSource } from "@jianzhi/kernel";
 import { destination, type Health } from "@jianzhi/protocol";
@@ -38,6 +39,7 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
       .option("--python <path>", "Python 插件使用的可信解释器绝对路径");
   }
 
+  addMindCommands(cli, runtime, home, show, readBatch);
   addPluginCommands(cli, runtime, () => runtime.require("storage").status(home()).home, show);
 
   cli.command("init").description("创建本地配置和数据库，保留已有数据").action(() => {

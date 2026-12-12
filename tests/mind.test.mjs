@@ -107,3 +107,51 @@ test("a failed first commit rolls back schema and history; future database stays
   assert.throws(() => mind.save(home, route, "x", 0, note));
   assert.deepEqual(readFileSync(file), bytes);
 });
+
+function feedback({ text, evidence: { ref, sequence } }, interval) {
+  return { text, ref, sequence, interval };
+}
+
+test("explicit local correction supersedes, invalidates descendants and resists stale inputs", async t => {
+  const { home, mind, observe } = await fixture(t);
+  const first = observe("meal", "周末想自己做饭");
+  const confirm = (v, note) => mind.confirm(home, "main", "cook", v, feedback(note));
+  assert.throws(() => confirm(0, { ...first, text: "外卖" }));
+  assert.equal(mind.save(home, route, "cook", 0, first).confirmed, undefined);
+  assert.equal(confirm(1, first).confirmed, true);
+  const child = { ...first, kind: "inference", text: "留时间备菜", basedOn: { id: "cook", version: 2 } };
+  assert.throws(() => mind.save(home, route, "guess", 0, { ...child, domain: "business" }));
+  mind.save(home, route, "guess", 0, child);
+  const indirect = mind.save(home, route, "later", 0, { ...child, text: "提前买菜", basedOn: { id: "guess", version: 1 } });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const correction = observe("change", "以后只在周日做饭");
+  assert.throws(() => mind.save(home, route, "cook", 2, correction));
+  assert.throws(() => confirm(1, correction), /版本冲突/);
+  confirm(2, correction);
+  assert.throws(() => confirm(3, first), /旧依据/);
+  assert.throws(() => mind.save(home, route, "again", 0, child));
+  const before = mind.review(home, route, indirect.savedAt);
+  assert.deepEqual(before.map(r => r.state), ["superseded", "confirmed", "candidate", "candidate"]);
+  const now = mind.review(home, route);
+  assert.deepEqual(now.map(r => r.state), ["superseded", "superseded", "review", "review", "confirmed"]);
+  assert.equal(now[1].quote, first.text);
+  assert.equal(now.at(-1).quote, correction.text);
+  observe("change", "更正原文");
+  assert.equal(mind.review(home, route).at(-1).state, "review");
+});
+
+test("one Saturday exception has its own half-open interval and cannot overwrite a preference", async t => {
+  const { home, mind, observe } = await fixture(t);
+  const pref = observe("meal", "周末想自己做饭");
+  const once = observe("sat", "这周六例外");
+  const interval = { from: "2026-12-12T00:00:00+08:00", until: "2026-12-13T00:00:00+08:00" };
+  mind.confirm(home, "main", "cook", 0, feedback(pref));
+  assert.throws(() => mind.confirm(home, "main", "cook", 1, feedback(once, interval)));
+  assert.throws(() => mind.confirm(home, "main", "sat", 0, feedback(once, { ...interval, until: interval.from })));
+  const except = mind.confirm(home, "main", "sat", 0, feedback(once, interval));
+  const items = mind.review(home, route, except.savedAt);
+  assert.equal(items[0].state, "confirmed");
+  const { from, until } = except.interval;
+  assert.equal(items[1].state, from <= except.savedAt && except.savedAt < until ? "confirmed" : "outside");
+  assert.equal(items[1].interval.until, "2026-12-12T16:00:00.000Z");
+});

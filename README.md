@@ -4,7 +4,7 @@
 
 在共同经历中理解彼此，在持续探索中共同成长。
 
-渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · 本地插件原型**支持原生经历、导入、关联回忆和历史回放。可以选用独立的模型程序进行单轮交流。持续认知、自主研究和跨设备迁移仍是后续目标。
+渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · 本地插件原型**支持原生经历、导入、关联回忆、历史回放和手动认知纠正。可以选用独立的模型程序进行单轮交流。持续认知、自主研究和跨设备迁移仍是后续目标。
 
 根包负责应用装配，`packages/` 提供内核、能力协议和 CLI，`plugins/builtin/` 提供存储、记忆及检索。默认通过 Cordis 组合内置能力，外部插件数量为零时仍可使用。SQLite 初始结构为 3，首次保存认知时升级为 4。参见[技术架构](docs/03-技术架构.md)。
 
@@ -61,3 +61,26 @@ node dist/index.js recall "半小时"
 [产品定义](docs/01-产品定义与边界.md) · [技术架构](docs/03-技术架构.md) · [实验依据](docs/09-实验依据与验证方案.md) · [开发路线](docs/10-开发路线.md)
 
 贡献前阅读 [AGENTS.md](AGENTS.md)。
+
+## 离线审视与纠正
+
+在仓库外的新空目录设置好 JIANZHI_HOME 后执行。序号取自 remember 输出，expected 是该认知的当前版本。示例假定全新目录。
+
+```sh
+node dist/index.js init
+node dist/index.js remember "周末想自己做饭" --ref meal
+node dist/index.js mind confirm cook "周末想自己做饭" --ref meal --sequence 1 --expected 0
+node dist/index.js remember "这周六例外" --ref saturday
+node dist/index.js mind confirm once "这周六例外" --ref saturday --sequence 2 --expected 0 --from 2026-12-12T00:00:00+08:00 --until 2026-12-13T00:00:00+08:00
+node dist/index.js remember "以后只在周日做饭" --ref change
+node dist/index.js mind confirm cook "以后只在周日做饭" --ref change --sequence 3 --expected 1
+node dist/index.js mind show --json
+```
+
+用 `mind show [id] --at <含时区时间>` 回放，`mind restore <id> <旧版本> --expected <当前版本>` 追加恢复。仅当旧依据仍有效才可恢复。首次保存会升级数据库，旧版程序无法打开，使用已有目录前先备份。
+
+`mind propose <id> --expected 0` 从标准输入读一条候选，示例结构如下。将 eventKey 替换为 `recall meal --ref --json` 返回的对应事件键。非默认流需同时指定 --source、--scope 并匹配 cursor 的 instance。候选不能自我确认。见[认知合同](docs/05-记忆与认知.md)。
+
+```json
+{"domain":"personal","kind":"inference","text":"可能喜欢做饭","evidence":{"source":"local","scope":"main","instance":"local","ref":"meal","sequence":1,"eventKey":"REPLACE"}}
+```

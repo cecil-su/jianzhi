@@ -105,3 +105,18 @@ test('do not adopt a foreign database or downgrade a future schema', () => {
     assert.deepEqual(readFileSync(path), before);
   }
 });
+
+test("mind CLI confirms by exact local revision and shows the old and corrected quotes", () => {
+  const home = join(root, "mind");
+  run(home, "init");
+  for (const [i, body] of ["周末做饭", "改为周日做饭"].entries()) {
+    run(home, "remember", body, "--ref", "meal");
+    const result = run(home, "mind", "confirm", "cook", body, "--ref", "meal",
+      "--sequence", String(i + 1), "--expected", String(i));
+    assert.equal(result.confirmed, true);
+  }
+  const { items } = run(home, "mind", "show", "cook");
+  assert.deepEqual(items.map(r => [r.state, r.quote]), [["superseded", "周末做饭"], ["confirmed", "改为周日做饭"]]);
+  assert.equal(run(home, "mind", "restore", "cook", "1", "--expected", "2").ok, false);
+  assert.equal(run(home, "doctor").schemaVersion, 4);
+});

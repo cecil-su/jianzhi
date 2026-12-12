@@ -87,4 +87,4 @@ export interface Retrieval {
   recall(home: string, route: Route, query: string, at?: string, isRef?: boolean): RecallResult;
 }
 
-export type { Citation, Candidate, Checked, Journal, Mind, Revision } from "./mind.js";
+export type { Citation, Candidate, Checked, Feedback, Journal, Mind, Review, Revision } from "./mind.js";
