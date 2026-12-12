@@ -2,10 +2,10 @@
 import { readFileSync } from "node:fs";
 import { stripVTControlCharacters } from "node:util";
 import { Command } from "commander";
-import { steward } from "./adapters/steward.js";
 import { dataHome } from "./config.js";
 import { recall } from "./memory/recall.js";
-import { sync } from "./memory/sync.js";
+import { cursor, destination, ingest, remember } from "./memory/sync.js";
+import { generate } from "./runtime/model.js";
 import { initialize, status } from "./storage/database.js";
 
 const cli = new Command()
@@ -19,18 +19,16 @@ function home() {
   return dataHome(cli.opts().home);
 }
 
-function report(result: ReturnType<typeof status>, label: string, probe?: { provider: string; id: string; tokens: number }) {
-  if (cli.opts().json) {
-    console.log(JSON.stringify({ ok: true, ...result, probe }));
-    return;
-  }
-  console.log([
-    `渐知 · ${label}`,
-    `数据目录：${result.home}`,
-    `SQLite 结构版本：${result.schemaVersion}`,
+function show(data: object, message: string) {
+  console.log(cli.opts().json ? JSON.stringify({ ok: true, ...data }) : stripVTControlCharacters(message));
+}
+
+function report(result: ReturnType<typeof status>, label: string, probe?: { tokens?: number | undefined }) {
+  show({ ...result, probe }, [
+    `渐知 · ${label}`, `数据目录：${result.home}`, `SQLite 结构版本：${result.schemaVersion}`,
     `初始化时间：${result.initializedAt}`,
-    `模型配置：${result.model.provider}/${result.model.id}`,
-    probe ? `模型探测通过：${probe.id} · ${probe.tokens} tokens` : "未发送模型请求",
+    result.model ? `模型偏好：${result.model.provider}/${result.model.id}` : "未指定模型偏好",
+    probe ? `模型探测通过 · tokens: ${probe.tokens ?? "未知"}` : "未发送模型请求",
   ].join("\n"));
 }
 
@@ -44,46 +42,79 @@ cli.command("status").description("离线检查配置和数据库").action(() =>
 });
 
 cli.command("doctor").description("检查本地状态，可选模型探测")
-  .option("--probe", "使用 Pi 凭据发送一次固定测试消息，可能消耗额度")
-  .action(async ({ probe }) => {
+  .option("--probe", "发送一次固定测试消息，可能消耗额度")
+  .option("--adapter <path>", "可信模型程序的绝对路径")
+  .action(({ probe, adapter }) => {
     const result = status(home(), { check: true });
     if (!probe) return report(result, "本地检查通过");
-    const { probeModel } = await import("./adapters/model/pi.js");
-    report(result, "检查通过", await probeModel(result.model));
+    const response = generate(adapter, result.model, "Reply with exactly JIANZHI_OK");
+    if (response.text !== "JIANZHI_OK") throw new Error("模型探测回复不符合预期。");
+    report(result, "检查通过", { tokens: response.tokens });
   });
 
-function taskId(value: string | undefined) {
-  if (!value || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
-    throw new Error("请用 --task 指定单个正整数任务编号。");
-  }
-  return Number(value);
+cli.command("ask <message>").description("仅向指定模型程序发送本条消息，不附加或保存记忆")
+  .option("--adapter <path>", "可信模型程序的绝对路径")
+  .action((message, { adapter }) => {
+    const reply = generate(adapter, status(home()).model, message);
+    show(reply, reply.text);
+  });
+
+cli.command("remember <text>").description("记录原生经历；相同引用追加修订")
+  .option("--scope <name>", "范围", "main")
+  .option("--ref <id>", "稳定引用，缺省生成新编号")
+  .option("--link <refs...>", "显式关联同范围已有引用")
+  .action((text, { scope, ref, link }) => {
+    const result = remember(home(), scope, text, ref, link);
+    show(result, `已记录 ${result.scope} · ${result.ref} · 序号 ${result.sequence}`);
+  });
+
+function scoped(command: Command) {
+  return command.option("--source <name>", "来源", "local").option("--scope <name>", "范围", "main");
 }
 
-cli.command("sync").description("只读同步一个获准使用的 Steward 任务到本地")
-  .option("--steward <path>", "指定 Steward 数据库的绝对路径")
-  .option("--task <id>", "指定单个任务编号")
-  .action(({ steward: file, task }) => {
-    const id = taskId(task);
-    if (!file) throw new Error("请用 --steward 指定来源库。");
-    const result = sync(home(), steward(file), id);
-    console.log(cli.opts().json ? JSON.stringify({ ok: true, ...result }) :
-      `#${id} · v${result.version} · 序号 ${result.sequence} · 新增 ${result.addedEvents} 个事件、${result.addedRecords} 条记录`);
+scoped(cli.command("cursor").description("读取指定范围的导入位置，不返回正文"))
+  .action(({ source, scope }) => {
+    const position = cursor(home(), destination(source, scope));
+    show({ cursor: position }, position ? `版本 ${position.revision} · 序号 ${position.sequence}` : "未导入");
   });
 
-cli.command("recall <query>").description("在已同步任务中按原文片段或完整引用回忆")
-  .option("--task <id>", "指定单个任务编号")
+async function readBatch() {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  if (process.stdin.isTTY) throw new Error("请通过标准输入传入 JSON。");
+  for await (const chunk of process.stdin) {
+    total += chunk.length;
+    if (total > 32 * 1024 * 1024) throw new Error("输入超过 32 MiB。");
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } catch {
+    throw new Error("请检查输入的 UTF-8 JSON。");
+  }
+}
+
+scoped(cli.command("ingest").description("从标准输入导入通用经历快照，需显式指定外部来源"))
+  .action(async ({ source, scope }) => {
+    const route = destination(source, scope);
+    if (route.source === "local") throw new Error("请通过 --source 指定非 local 来源。");
+    const result = ingest(home(), route, await readBatch());
+    show(result, `${source}/${scope} · 版本 ${result.revision} · 新增 ${result.addedEvents} 个事件、${result.addedRecords} 条记录`);
+  });
+
+scoped(cli.command("recall <query>").description("按原文片段或完整引用回忆"))
+  .option("--ref", "按引用精确定位")
   .option("--at <time>", "按来源可见时间回放，须含时区")
-  .action((query, { task, at }) => {
-    const result = recall(home(), taskId(task), query, at);
-    if (cli.opts().json) return console.log(JSON.stringify({ ok: true, ...result }));
-    console.log(`#${result.taskId} · ${result.asOf ?? "本地最近同步"} · ${result.records.length} 条资料`);
-    const labels = { match: "命中", revision: "同项最新版本", linked: "明确关联", "task-context": "同任务背景，需核实相关性" };
+  .action((query, { source, scope, at, ref }) => {
+    const result = recall(home(), destination(source, scope), query, at, ref);
+    const labels = { match: "命中", revision: "同项最新版本", linked: "明确关联" };
+    const lines = [`${source}/${scope} · ${result.asOf ?? "本地最新"} · ${result.records.length} 条资料`];
     for (const record of result.records) {
       const replaced = record.replacedBySequence ? ` · 已由序号 ${record.replacedBySequence} 替代` : "";
-      console.log(stripVTControlCharacters(
-        `[${labels[record.reason]}] ${record.ref} · ${record.kind} · 序号 ${record.sequence} · ${record.visibleAt}${replaced}\n${record.body}`));
+      lines.push(`[${labels[record.reason]}] ${record.ref} · ${record.kind} · 序号 ${record.sequence} · ${record.visibleAt}${replaced}\n${record.body}`);
     }
-    if (result.truncated) console.log("结果已截断，可能缺少相关依据，请缩小检索范围。");
+    if (result.truncated) lines.push("结果已截断，可能缺少相关依据，请缩小检索范围。");
+    show(result, lines.join("\n"));
   });
 
 try {

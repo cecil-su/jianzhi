@@ -1,18 +1,19 @@
 import { z } from "zod";
 import { withMemory } from "../storage/database.js";
 import { normalize, pairs } from "./search.js";
+import type { Route } from "./sync.js";
 
 const instant = z.iso.datetime({ offset: true });
 const maxResults = 20;
 const metadata = z.object({
   id: z.number(), ref: z.string(), kind: z.string(), sequence: z.number(),
   related: z.string().transform(s => z.array(z.string()).parse(JSON.parse(s))),
-  historyId: z.number(), occurredAt: z.string(), visibleAt: z.string(), learnedAt: z.string(),
+  eventKey: z.string(), occurredAt: z.string(), visibleAt: z.string(), learnedAt: z.string(),
 });
 type RecordInfo = z.infer<typeof metadata>;
-type Reason = "match" | "revision" | "linked" | "task-context";
+type Reason = "match" | "revision" | "linked";
 
-export function recall(home: string, taskId: number, query: string, at?: string) {
+export function recall(home: string, route: Route, query: string, at?: string, isRef = false) {
   const needle = normalize(query.trim());
   if (!needle || needle.length > 256) throw new Error("检索内容需要 1–256 个字符。");
   if (at !== undefined && (!instant.safeParse(at).success || !Number.isFinite(Date.parse(at)))) {
@@ -20,25 +21,24 @@ export function recall(home: string, taskId: number, query: string, at?: string)
   }
   const asOf = at === undefined ? null : new Date(at).toISOString();
   return withMemory(home, false, db => {
-    if (!db.prepare("SELECT 1 FROM steward_cursors WHERE task_id=?").get(taskId)) {
-      throw new Error("该任务尚未同步。");
-    }
-    const rows = db.prepare(`SELECT r.id,r.ref,r.kind,r.sequence,r.related,e.history_id AS historyId,
+    const stream = db.prepare("SELECT id FROM streams WHERE source=? AND scope=?").get(route.source, route.scope);
+    if (!stream) throw new Error("该来源和范围尚无经历。");
+    const streamId = Number(stream.id);
+    const rows = db.prepare(`SELECT r.id,r.ref,r.kind,r.sequence,r.related,e.event_key AS eventKey,
         e.occurred_at AS occurredAt,e.visible_at AS visibleAt,e.learned_at AS learnedAt
-      FROM records r JOIN events e USING(task_id,sequence)
-      WHERE r.task_id=? AND (? IS NULL OR e.visible_at<=?) ORDER BY r.sequence DESC,r.id DESC`)
-      .all(taskId, asOf, asOf).map(row => metadata.parse(row));
+      FROM records r JOIN events e USING(stream_id,sequence)
+      WHERE r.stream_id=? AND (? IS NULL OR e.visible_at<=?) ORDER BY r.sequence DESC,r.id DESC`)
+      .all(streamId, asOf, asOf).map(row => metadata.parse(row));
     const latest = new Map<string, RecordInfo>();
     for (const row of rows) if (!latest.has(row.ref)) latest.set(row.ref, row);
 
-    const isRef = /^(?:task|requirement|confirmation|note|checkpoint):\S+$/u.test(needle);
     const terms = pairs(needle).slice(0, 16).map(term => `"${term}"`).join(" AND ");
     const candidates = !isRef && terms ? new Set(db.prepare(`SELECT r.id FROM records_fts
-      JOIN records r ON r.id=records_fts.rowid JOIN events e USING(task_id,sequence)
-      WHERE records_fts MATCH ? AND r.task_id=? AND (? IS NULL OR e.visible_at<=?)`)
-      .all(terms, taskId, asOf, asOf).map(row => row.id)) : null;
-    const body = db.prepare("SELECT body FROM records WHERE task_id=? AND id=?");
-    const read = (row: RecordInfo) => String(body.get(taskId, row.id)?.body);
+      JOIN records r ON r.id=records_fts.rowid JOIN events e USING(stream_id,sequence)
+      WHERE records_fts MATCH ? AND r.stream_id=? AND (? IS NULL OR e.visible_at<=?)`)
+      .all(terms, streamId, asOf, asOf).map(row => row.id)) : null;
+    const body = db.prepare("SELECT body FROM records WHERE stream_id=? AND id=?");
+    const read = (row: RecordInfo) => String(body.get(streamId, row.id)?.body);
     const selected = new Map<RecordInfo, Reason>();
     const direct = new Map<string, RecordInfo>();
     for (const row of rows) {
@@ -67,7 +67,7 @@ export function recall(home: string, taskId: number, query: string, at?: string)
       else truncated = true;
     }
     if (selected.size) {
-      // At most two hops, e.g. note -> confirmation -> requirement.
+      // Only explicit relationships, at most two hops.
       // A superseded relationship cannot justify a new link today.
       for (let hop = 0; hop < 2; hop++) {
         const active = [...selected.keys()].filter(r => r.kind !== "removed" && latest.get(r.ref) === r);
@@ -80,17 +80,6 @@ export function recall(home: string, taskId: number, query: string, at?: string)
         }
         if (selected.size === size) break;
       }
-      // Same task does not imply same decision. Keep this weaker context
-      // separate from explicit requirement links and version replacement.
-      let background = 0;
-      for (const row of latest.values()) {
-        if (selected.has(row) || !["decision", "risk", "checkpoint", "progress"].includes(row.kind)) continue;
-        if (++background > 4) {
-          truncated = true;
-          break;
-        }
-        include(row, "task-context");
-      }
     }
     const records = [...selected].map(([row, reason]) => {
       const { id: _localId, ...info } = row;
@@ -100,6 +89,6 @@ export function recall(home: string, taskId: number, query: string, at?: string)
         replacedBySequence: next && next !== row ? next.sequence : null,
       };
     });
-    return { taskId, asOf, truncated, records };
+    return { ...route, asOf, truncated, records };
   });
 }

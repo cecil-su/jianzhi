@@ -32,11 +32,12 @@ test('init is idempotent; --home wins and local checks preserve user settings', 
   const other = join(root, 'other');
   const initial = run(other, '--home', home, 'init');
   assert.equal(initial.created, true);
-  assert.equal(initial.schemaVersion, 2);
+  assert.equal(initial.schemaVersion, 3);
+  assert.equal(initial.model, null);
   assert.equal(existsSync(other), false);
   const path = join(home, 'config.json');
   const config = JSON.parse(readFileSync(path, 'utf8'));
-  config.model.id = 'unconfigured-model';
+  config.model = { provider: 'example', id: 'unconfigured-model' };
   writeFileSync(path, JSON.stringify(config));
   const before = readFileSync(join(home, 'jianzhi.db'));
   const repeated = run(home, 'init');
@@ -61,6 +62,33 @@ test('partial and invalid configurations fail closed without echoing input', () 
   writeFileSync(join(partial, 'config.json'), '{}');
   assert.equal(run(partial, 'init').ok, false);
   assert.equal(existsSync(join(partial, 'jianzhi.db')), false);
+});
+
+test('model programs are explicit, replaceable, and receive just one prompt', () => {
+  const home = join(root, 'offline');
+  run(home, 'init');
+  assert.equal(run(home, 'remember', '不要发送的经历', '--ref', 'private').ok, true);
+  assert.equal(run(home, 'ask', '消息').ok, false);
+  assert.equal(run(home, 'doctor', '--probe').ok, false);
+  const program = join(root, 'model fixture.mjs');
+  writeFileSync(program, `
+    import { readFileSync } from 'node:fs';
+    const request = JSON.parse(readFileSync(0, 'utf8'));
+    if (request.version !== 1 || request.model !== null ||
+        Object.keys(request).length !== 3) throw new Error();
+    const text = request.prompt === '消息' ? '收到' : 'JIANZHI_OK';
+    console.log(JSON.stringify({version:1, text, tokens:2}));`);
+  assert.equal(run(home, 'doctor', '--probe', '--adapter', program).probe.tokens, 2);
+  assert.equal(run(home, 'ask', '消息', '--adapter', program).text, '收到');
+  assert.deepEqual(run(home, 'recall', '消息').records, []);
+  const other = join(root, 'other.mjs');
+  writeFileSync(other, 'console.log(JSON.stringify({version:1,text:"不同回复"}))');
+  assert.equal(run(home, 'ask', '消息', '--adapter', other).text, '不同回复');
+  assert.equal(run(home, 'recall', 'private', '--ref').records[0].body, '不要发送的经历');
+  writeFileSync(other, 'throw new Error("sensitive-program-details")');
+  const fail = run(home, 'ask', '消息', '--adapter', other);
+  assert.equal(fail.ok, false);
+  assert.doesNotMatch(fail.error, /sensitive-program-details/);
 });
 
 test('do not adopt a foreign database or downgrade a future schema', () => {

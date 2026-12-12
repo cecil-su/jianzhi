@@ -4,72 +4,50 @@
 
 在共同经历中理解彼此，在持续探索中共同成长。
 
-渐知是一个独立于具体模型、会话和执行工具的个人智能核心。首个验证目标是：从获准使用的经历中，延续一项曾被中断的思考，找到新的依据，并判断现在是否值得告诉用户。
+渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · M1 记忆原型**支持原生经历、导入、关联回忆和历史回放。可以选用独立的模型程序进行单轮交流。持续认知、自主研究和跨设备迁移仍是后续目标。
 
-**当前：v0.1 初识 · M1 记忆原型。** 支持按单个任务同步 Steward 资料，在本地按时间、原文和明确引用回忆。已用隔离合成资料验证；真实工作资料的召回效果、长期认知和自主研究待验证。
+## 从零开始
 
-## 本地运行
-
-使用 Node.js 26.13.1（见 `.node-version`）和 npm 11。安装工程自身依赖，不依赖其他项目的 node_modules。不要从 npm 安装同名的 `jianzhi` 包。
+使用 Node.js 26.13.1 和 npm 11，在本仓库执行。无需其他系统、账号或模型。不要从 npm 安装同名包。
 
 ```sh
 npm ci --ignore-scripts
 npm test
-npm start -- init
-npm start -- status
-npm start -- doctor
+node dist/index.js init
+node dist/index.js remember "我想尝试每天散步半小时" --ref walk
+node dist/index.js remember "下雨时改在室内运动" --ref rain --link walk
+node dist/index.js recall "散步"
+node dist/index.js remember "工作日散步二十分钟" --ref walk
+node dist/index.js recall "半小时"
 ```
 
-`npm test` 会先编译。单独构建用 `npm run build`。使用 `node dist/index.js` 直接运行相同入口；机器读取时加 `--json`，检查进程退出码。所有命令可用 `--help` 查看参数。
+第一次回忆应看到散步和雨天安排。第二次命中旧说法时，会同时展示修订后的版本。相同引用表示**整体修订**，要保留该记录自身的关联请再次传入 `--link`。不同事项可选用独立的 `--scope`。
+
+`npm test` 先编译再进行离线测试。只编译用 `npm run build`，运行命令也可以用 `npm start -- <命令>`。加 `--json` 获取结构化结果，调用方同时检查退出码。
 
 | 命令 | 行为 |
 | --- | --- |
-| `init` | 在新目录创建配置和 SQLite 库；对已初始化目录只做校验 |
-| `status` | 离线、只读，检查配置、库身份和迁移版本 |
-| `sync --steward <绝对路径> --task <编号>` | 通过 taskctl 只读获取单个任务，在渐知本地持久化 |
-| `recall <关键词或引用> --task <编号> [--at <时间>]` | 离线回忆；未指定时间时使用最近同步的本地记录 |
-| `doctor` | 另执行 SQLite quick_check |
-| `doctor --probe` | 另用 Pi SDK 发送一条固定测试消息，可能消耗模型额度 |
+| `init` / `status` / `doctor` | 初始化、只读查看状态、额外检查 SQLite |
+| `remember <正文> [--ref ID] [--link ID...]` | 在 local 来源追加原生经历；引用缺省时生成 UUID |
+| `recall <查询> [--ref] [--at 2026-01-01T08:00:00+08:00]` | 回忆原文片段或按完整引用定位，可回放到来源可见时点 |
+| `ingest --source NAME` / `cursor --source NAME` | 从标准输入导入外部 JSON 快照、读取同步位置 |
+| `doctor --probe --adapter <绝对路径>` | 通过指定程序发送固定探测消息 |
+| `ask <消息> --adapter <绝对路径>` | 仅发送本条消息和模型偏好，不拼接或保存经历 |
 
-### 数据目录
+回忆默认限定 `--source local --scope main`，每次只访问一条经历流。外部程序的输入、输出和示例详见[接入协议](docs/07-Agent接入.md)。普通操作不执行模型程序。仅选择可信程序；模型调用可能联网或消耗额度。
 
-优先顺序：`--home <绝对路径>` → `JIANZHI_HOME` → Windows 的 `%LOCALAPPDATA%/jianzhi`，其他环境或缺少该变量时为 `~/.jianzhi`。个人数据请放在仓库之外；试用时另选空目录。PowerShell 示例：
+## 数据目录与兼容性
 
-```powershell
-$env:JIANZHI_HOME = Join-Path $env:TEMP 'jianzhi-sandbox'
-node dist/index.js init --json
-node dist/index.js status
-```
+`--home <绝对路径>` 优先于 `JIANZHI_HOME`；默认使用 Windows 的 `%LOCALAPPDATA%/jianzhi`，其他环境或缺少该变量时使用 `~/.jianzhi`。试用请在 init 前指定仓库外的空目录。
 
-`config.json` 只接受版本和模型标识。不要填入密钥。初始值如下：
+`config.json` 默认为 `{"version":1,"model":null}`。可选模型偏好为 `{"provider":"example","id":"example-model"}`，不包含可执行路径或凭据。模型程序是否接受该偏好由具体实现决定。
 
-```json
-{
-  "version": 1,
-  "model": { "provider": "openai-codex", "id": "gpt-6.2-sol" }
-}
-```
-
-`jianzhi.db` 保存结构版本、来源游标、经历及索引；第一次成功同步时会将旧版 M0 空库升级为结构版本 2。配置文件和数据库无法跨文件原子提交；中断后如果只剩一个文件，程序拒绝初始化。请保留现场、核实路径并恢复匹配的文件对，或另选空目录试用。不要用新库覆盖旧库。
-
-### 试用记忆
-
-使用可从 PATH 调用的可信 `taskctl`（JSON 协议 3，支持 `task work` 和 `task audit`）。只用明确允许读取**整项历史**并持久保存的脱敏测试库，按实际情况替换示例路径、任务编号、Note 编号和时间。先初始化独立的渐知目录。
-
-```powershell
-node dist/index.js sync --steward 'D:\sandbox\example.db' --task 1
-node dist/index.js recall '周报' --task 1
-node dist/index.js recall 'note:1' --task 1 --at '2026-01-01T08:30:00+08:00' --json
-```
-
-同步不修改 Steward，回忆不访问来源，均不调用模型。一个渐知目录绑定一个来源库。换来源另选目录。请区分结果中的原文命中、同项修订、明确关联和同任务背景；背景可能涉及不同事项。时间回放使用来源当时可见的记录，不复原当时模型的知识。
-
-**存储边界**：正文和检索索引在本地明文保存。上游删除不会同步清除既有副本。当前没有逐条遗忘机制，停用时请隔离整个试用目录并按数据保留要求处理副本。详见[接入合同](docs/07-Agent接入.md)和[安全边界](docs/08-安全与数据所有权.md)。
-
-### 可选：验证模型
-
-先在 Pi 中配置对应提供方。确认允许向该模型发送探测文本后执行 `node dist/index.js doctor --probe`。探测只发送 `Reply with exactly JIANZHI_OK`，不附带项目文件、个人资料或历史会话。使用 SDK 内置模型目录和 Pi 的认证机制，不创建 AgentSession、不加载工作区工具。凭据刷新由 SDK 处理。普通命令和测试不需要登录。
+- 数据库结构 1：首次有效记录或导入时事务升级到 3。结构 2：不自动迁移，保留旧目录，使用对应旧版读取；另建空目录后由外部适配器重新导入获准资料。新结构无法保证与旧版投影完全一致。
+- 配置与数据库不跨文件原子提交。缺失其一或版本不兼容时停止，请保留现场，恢复匹配文件对或另选目录。
+- 正文和索引以明文保存。上游删除或撤权不自动清除已保存副本，暂不支持完整遗忘。只用允许保留的资料，详见[安全边界](docs/08-安全与数据所有权.md)。
 
 ## 设计与开发
 
-从 [产品定义](docs/01-产品定义与边界.md)、[技术架构](docs/03-技术架构.md)、[验证依据](docs/09-实验依据与验证方案.md) 或 [开发路线](docs/10-开发路线.md) 进入。文档区分已实现能力和候选设计。贡献前阅读 [AGENTS.md](AGENTS.md)。
+[产品定义](docs/01-产品定义与边界.md) · [技术架构](docs/03-技术架构.md) · [实验依据](docs/09-实验依据与验证方案.md) · [开发路线](docs/10-开发路线.md)
+
+贡献前阅读 [AGENTS.md](AGENTS.md)。

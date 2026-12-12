@@ -6,13 +6,13 @@ import { z } from "zod";
 const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/);
 const configSchema = z.strictObject({
   version: z.literal(1),
-  model: z.strictObject({ provider: identifier, id: identifier }),
+  model: z.strictObject({ provider: identifier, id: identifier }).nullable(),
 });
 
 export type Config = z.infer<typeof configSchema>;
 export const initialConfig: Config = {
   version: 1,
-  model: { provider: "openai-codex", id: "gpt-6.2-sol" },
+  model: null,
 };
 
 export function dataHome(option?: string): string {
@@ -34,6 +34,6 @@ export function loadConfig(home: string): Config {
     const raw = readFileSync(join(home, "config.json"), "utf8");
     return configSchema.parse(JSON.parse(raw.replace(/^\uFEFF/, "")));
   } catch {
-    throw new Error("无法读取 config.json，请检查文件权限、格式和版本。凭据应由 Pi 管理。");
+    throw new Error("无法读取 config.json，请检查文件权限、格式和版本。请勿写入凭据。");
   }
 }

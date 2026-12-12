@@ -1,39 +1,41 @@
-// Versions are append-only. Apply the same migration to fresh and M0 databases.
+// Version 3 descends from the empty v1 base. The v2 prototype has
+// incompatible identity semantics and must never be upgraded implicitly.
 export const memorySchema = `
-  CREATE TABLE steward_cursors (
-    task_id INTEGER PRIMARY KEY,
+  CREATE TABLE streams (
+    id INTEGER PRIMARY KEY,
     source TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    version INTEGER NOT NULL,
+    scope TEXT NOT NULL,
+    instance TEXT NOT NULL,
+    revision INTEGER NOT NULL,
     sequence INTEGER NOT NULL,
-    digest TEXT NOT NULL
+    digest TEXT NOT NULL,
+    UNIQUE(source,scope)
   ) STRICT;
 
   CREATE TABLE events (
-    task_id INTEGER NOT NULL REFERENCES steward_cursors(task_id),
+    stream_id INTEGER NOT NULL REFERENCES streams(id),
     sequence INTEGER NOT NULL,
-    history_id INTEGER NOT NULL,
-    change_type TEXT NOT NULL,
+    event_key TEXT NOT NULL,
     occurred_at TEXT NOT NULL,
     visible_at TEXT NOT NULL,
     learned_at TEXT NOT NULL,
-    PRIMARY KEY(task_id, sequence),
-    UNIQUE(task_id, history_id)
+    PRIMARY KEY(stream_id,sequence),
+    UNIQUE(stream_id,event_key)
   ) STRICT;
 
   CREATE TABLE records (
     id INTEGER PRIMARY KEY,
-    task_id INTEGER NOT NULL,
+    stream_id INTEGER NOT NULL,
     sequence INTEGER NOT NULL,
     ref TEXT NOT NULL,
     kind TEXT NOT NULL,
     body TEXT NOT NULL,
     related TEXT NOT NULL CHECK(json_valid(related)),
-    UNIQUE(task_id, ref, sequence),
-    FOREIGN KEY(task_id, sequence) REFERENCES events(task_id, sequence)
+    UNIQUE(stream_id,ref,sequence),
+    FOREIGN KEY(stream_id,sequence) REFERENCES events(stream_id,sequence)
   ) STRICT;
 
   CREATE VIRTUAL TABLE records_fts USING fts5(terms, tokenize='unicode61');
-  INSERT INTO schema_migrations VALUES (2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-  PRAGMA user_version = 2;
+  INSERT INTO schema_migrations VALUES (3, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+  PRAGMA user_version = 3;
 `;
