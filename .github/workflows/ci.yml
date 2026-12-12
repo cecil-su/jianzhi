@@ -1,0 +1,41 @@
+name: Jianzhi CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Offline tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Prepare core without optional plugins
+        shell: bash
+        run: bash scripts/setup.sh
+      - name: Run core tests
+        run: npm test
+      - name: Install optional Pi dependencies
+        if: runner.os == 'Linux'
+        working-directory: plugins/official/pi
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run Pi tests with simulated inference
+        if: runner.os == 'Linux'
+        working-directory: plugins/official/pi
+        run: npm test

@@ -8,9 +8,11 @@
 
 根包负责应用装配，`packages/` 提供内核、能力协议和 CLI，`plugins/builtin/` 提供存储、记忆及检索。默认通过 Cordis 组合内置能力，外部插件数量为零时仍可使用。SQLite 结构版本保持 3。参见[技术架构](docs/03-技术架构.md)。
 
+**接手开发：** [当前进度和下一项验收](docs/10-开发路线.md) · [Codex Cloud 环境与首个任务示例](docs/13-云端开发与交接.md) · [工程约定](AGENTS.md)
+
 ## 从零开始
 
-使用 Node.js 26.13.1 和 npm 11，在本仓库执行。无需其他系统、账号或模型。不要从 npm 安装同名包。
+使用 [.node-version](.node-version) 指定的 Node.js 和 npm 11，在本仓库执行。无需其他系统、账号或模型。不要从 npm 安装同名包。以下示例会写入数据，建议先将 `JIANZHI_HOME` 指向仓库外独立的空目录（绝对路径）。
 
 ```sh
 npm ci --ignore-scripts
