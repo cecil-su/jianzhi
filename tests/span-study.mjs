@@ -115,10 +115,16 @@ function grade(shadow, item, { receipt, prediction: { full, hidden } }) {
     const note = sample.notes[choice.evidence.sequence - 1];
     return note.text.slice(choice.answer.start, choice.answer.end);
   }
-  const row = { id, scene, axis, target, answer,
+  // Post-hoc length control. Remove one sentence from the same note,
+  // but leave the unique supporting sentence visible. All eight omissions
+  // were already frozen, so no selector is called during this diagnostic.
+  const neighbour = gold && hidden.find(r => same(r.omitted.evidence, truth) && !equal(r.omitted, gold));
+  if (gold) assert.ok(neighbour);
+  const isolated = gold && extract(masked.omitted);
+  const row = { id, scene, axis, target, answer, isolated,
     inPool: !!gold && full.pool.some(e => same(e, truth)),
     inShortlist: !!gold && full.shortlist.some(s => equal(s, gold)),
-    readerOnly: !!gold && extract(masked.omitted) === answer, methods: {} };
+    readerOnly: !!gold && isolated === answer, methods: {} };
   for (const [arm, choice] of Object.entries(full.choices)) {
     const status = !gold ? (choice ? "unnecessary" : "silent") :
       !choice ? "missed" : equal(choice, gold) ? "hit" : "wrong";
@@ -126,6 +132,7 @@ function grade(shadow, item, { receipt, prediction: { full, hidden } }) {
     row.methods[arm] = {
       choice, status, value, noteHit: !!gold && !!choice && same(choice.evidence, truth),
       exact: status === "hit" && value === answer, after: masked?.choices[arm] ?? null,
+      retained: !!gold && !!equal(neighbour.choices[arm], gold),
     };
   }
   return row;
@@ -162,6 +169,23 @@ export function compareMethods(rows, before = "sentence", after = "verified") {
   };
 }
 
+// These diagnostics use labels only after scoring. No new independent cases.
+export function diagnostic(rows) {
+  const scenes = Object.values(Object.groupBy(rows, r => r.scene));
+  const result = {};
+  for (const arm of Object.keys(rows[0].methods)) {
+    const hits = rows.map(r => r.methods[arm]).filter(m => m.status === "hit");
+    const complete = scenes.filter(group => group.every(({ target, methods }) =>
+      target ? methods[arm].status === "hit" && !methods[arm].after : methods[arm].status === "silent"));
+    result[arm] = {
+      stableHits: hits.filter(m => m.retained).length,
+      stablePaired: hits.filter(m => m.retained && !m.after).length,
+      completeScenes: complete.length,
+    };
+  }
+  return result;
+}
+
 export async function spanStudy() {
   const items = batch();
   using root = mkdtempDisposableSync(join(tmpdir(), "jianzhi-spans-"));
@@ -181,12 +205,14 @@ if (import.meta.main) {
     readerOnly: rows.filter(r => r.readerOnly).length });
   console.log("verified vs sentence", compareMethods(rows));
   console.table(summarize(rows));
+  console.log("post-hoc checks");
+  console.table(diagnostic(rows));
   for (const [axis, group] of Object.entries(Object.groupBy(rows, r => r.axis))) {
     console.log(axis);
     console.table(summarize(group));
   }
-  console.table(rows.map(({ id, target, answer, methods }) => {
-    const row = { id, target: target?.join(".") ?? "-", answer };
+  console.table(rows.map(({ id, target, answer, isolated, methods }) => {
+    const row = { id, target: target?.join(".") ?? "-", answer, isolated };
     for (const [arm, m] of Object.entries(methods)) {
       row[arm] = [m.status, m.value, m.after ? "after: " + m.after.evidence.ref : null].filter(Boolean).join(" ");
     }

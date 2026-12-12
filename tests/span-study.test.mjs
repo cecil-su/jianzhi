@@ -3,7 +3,7 @@ import { test } from "node:test";
 import answers from "./fixtures/span-examples.json" with { type: "json" };
 import { trainReader } from "./span-reader.mjs";
 import { spanSelector, splitSentences } from "./span-select.mjs";
-import { spanStudy, summarize } from "./span-study.mjs";
+import { compareMethods, diagnostic, spanStudy, summarize } from "./span-study.mjs";
 import { createSearch } from "./support-search.mjs";
 import { examples } from "./support-study.mjs";
 
@@ -68,8 +68,35 @@ test("span replay: scene, citation, sentence and extractive answer are evaluated
     if (targets[0][0] === targets[1][0]) shared++;
   }
   assert.equal(shared, 8);
+  assert.equal(rows.filter(r => r.inPool).length, 32);
+  assert.deepEqual(rows.filter(r => r.target && !r.inShortlist).map(r => r.id), ["fact04q2", "ctx04q2"]);
+  assert.equal(rows.filter(r => r.readerOnly).length, 22);
+  assert.equal(rows.filter(r => r.target && !r.readerOnly && r.isolated?.includes(r.answer)).length, 7);
+
+  const { document, sentence, context, verified } = summarize(rows);
+  assert.equal(document.note - document.hit, 5);
+  assert.deepEqual(sentence, {
+    note: 21, hit: 19, exact: 14, wrong: 6, missed: 7, unnecessary: 12, silent: 4,
+    removedSilent: 3, paired: 2, exactPaired: 1, pairs: 4,
+  });
+  assert.deepEqual(verified, {
+    note: 16, hit: 15, exact: 12, wrong: 6, missed: 11, unnecessary: 9, silent: 7,
+    removedSilent: 19, paired: 11, exactPaired: 9, pairs: 3,
+  });
+  assert.deepEqual([document.paired, context.paired], [6, 9]);
+  const changes = compareMethods(rows);
+  assert.deepEqual(changes.newErrors, ["fact02q1", "fact05q1", "ctx03q3", "ctx08q3"]);
+  assert.deepEqual(changes.pairedLosses, ["ctx08q1"]);
+  assert.deepEqual(changes.newAfterRemoval, ["fact02q1", "ctx08q1"]);
+  assert.equal(changes.pairedGains.length, 10);
+  assert.equal(changes.prevented.length, 7);
+  const sanity = diagnostic(rows);
+  assert.deepEqual(sanity.verified, { stableHits: 15, stablePaired: 11, completeScenes: 0 });
+  assert.ok(Object.values(sanity).every(m => m.completeScenes === 0));
   const groups = Object.groupBy(rows, row => row.axis);
   assert.deepEqual(Object.keys(groups).sort(), ["action", "condition", "direction", "object"]);
+  assert.deepEqual(["action", "object", "condition", "direction"].map(axis =>
+    summarize(groups[axis]).verified.paired), [1, 4, 4, 2]);
   for (const group of Object.values(groups)) {
     assert.equal(group.length, 12);
     for (const m of Object.values(summarize(group))) {
