@@ -2,7 +2,8 @@ import { defineComponent } from "@jianzhi/kernel";
 import { destination, name, samePosition, sensitive, type Investigation, type Investigator, type Proposal,
   type Storage, type Thinking, type ThinkRun } from "@jianzhi/protocol";
 import { z } from "zod";
-import { plan } from "./plan.js";
+import { assess, reports, resume } from "./history.js";
+import { current, plan, sameTopic } from "./plan.js";
 import { offline } from "./offline.js";
 
 export { offline };
@@ -50,6 +51,15 @@ async function invoke(provider: Investigator, input: Investigation, signal: Abor
 
 function service(storage: Storage, lifetime: AbortSignal): Thinking {
   const thinking: Thinking = {
+    history(home, scope, id) {
+      if (!name.safeParse(scope).success || (id !== undefined && !name.safeParse(id).success)) {
+        throw new Error("请明确提供本地范围和有效的运行标识。");
+      }
+      if (!storage.research) throw new Error("当前存储不支持思考。");
+      const route = destination("local", scope);
+      if (!storage.cursor(home, route)) return [];
+      return storage.research(home, route, "read", view => reports(view, scope, id));
+    },
     offline(home, request, policy) {
       return thinking.run(home, request, offline, policy);
     },
@@ -80,8 +90,12 @@ function service(storage: Storage, lifetime: AbortSignal): Thinking {
       // Claim exactly one immutable evidence set before crossing the provider boundary.
       const reservation = storage.research(home, route, "write", view => {
         if (view.runs.some(r => r.id === id)) throw new Error("该运行标识已使用，不重复发起。");
-        const selected = plan(view, scope);
+        const snapshot = current(view);
+        const selected = plan(view, scope, snapshot);
         if (!selected) return null;
+        const previous = view.runs.findLast(r => r.status === "completed" && sameTopic(r, selected));
+        const prior = previous && snapshot.visible(previous) ? previous : undefined;
+        const delta = resume(selected, prior, spec.model);
         const { input: task, muted, ...topic } = selected;
         const payload = JSON.stringify(task);
         const inputBytes = Buffer.byteLength(payload);
@@ -89,15 +103,15 @@ function service(storage: Storage, lifetime: AbortSignal): Thinking {
           throw new Error("原文疑似含凭据或输入超出预算，未发起思考。");
         }
         const run: ThinkRun = {
-          ...spec, ...topic, kind: task.kind, status: "reserved", version: 1, savedAt: view.now,
+          ...spec, ...topic, ...(delta && { delta }), kind: task.kind, status: "reserved", version: 1, savedAt: view.now,
           usage: { calls: null, inputBytes, outputBytes: null, elapsedMs: 0 }, communication: "silent",
         };
         view.append(run);
-        return { run, task, muted, position: view.position, focusCount: view.focuses.length };
+        return { run, task, muted, prior, position: view.position, focusCount: view.focuses.length };
       });
       if (!reservation) return null;
 
-      const { run, task, muted, position, focusCount } = reservation;
+      const { run, task, muted, prior, position, focusCount } = reservation;
       const clock = new AbortController();
       const combined = AbortSignal.any([signal, lifetime, clock.signal]);
       const started = performance.now();
@@ -139,10 +153,7 @@ function service(storage: Storage, lifetime: AbortSignal): Thinking {
           status: reason ? "stopped" : result ? "completed" : "abstained",
         };
         if (reason) receipt.reason = reason;
-        else if (result) {
-          receipt.result = result;
-          if (!muted && result.useful) receipt.communication = "review";
-        }
+        else if (result) assess(receipt, result, prior, muted);
         view.append(receipt);
         return receipt;
       });

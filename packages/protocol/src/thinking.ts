@@ -47,6 +47,15 @@ export type ThinkRun = ThinkRequest & {
   fingerprint: string;
   usage: { calls: number | null; inputBytes: number; outputBytes: number | null; elapsedMs: number };
   result?: Proposal;
+  delta?: {
+    previousId: string;
+    added: number[];
+    revised: number[];
+    removed: number;
+    reused: boolean;
+    findingChanged?: boolean;
+    newCounter?: boolean;
+  };
   communication: "silent" | "review";
 };
 
@@ -58,7 +67,16 @@ export interface ResearchView extends ReadView {
   append(run: ThinkRun): void;
 }
 
+export type ThinkReport = {
+  run: ThinkRun;
+  question: string;
+  records: string[];
+  outdated: boolean;
+  previousFinding?: string;
+};
+
 export interface Thinking {
+  history(home: string, scope: string, id?: string): ThinkReport[];
   offline(home: string, request: ThinkRequest, policy: ThinkPolicy): Promise<ThinkRun | null>;
   run(home: string, request: ThinkRequest, provider: Investigator, policy: ThinkPolicy): Promise<ThinkRun | null>;
 }

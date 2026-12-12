@@ -4,9 +4,9 @@
 
 在共同经历中理解彼此，在持续探索中共同成长。
 
-渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · 本地插件原型**支持原生经历、导入、关联回忆、历史回放、手动认知纠正和离线持续关注。可以选用独立的模型程序进行单轮交流。自动认知更新、自主研究和跨设备迁移仍是后续目标。
+渐知是独立于具体模型、会话和工具的个人智能核心。**v0.1 初识 · 本地插件原型**支持原生经历、导入、关联回忆、历史回放、手动认知纠正、离线持续关注和手动触发的本地调查。可以选用独立的模型程序进行单轮交流。自动认知更新、后台研究和跨设备迁移仍是后续目标。
 
-根包负责应用装配，`packages/` 提供内核、能力协议和 CLI，`plugins/builtin/` 提供存储、记忆、检索、认知与持续关注。默认通过 Cordis 组合内置能力，外部插件数量为零时仍可使用。SQLite 初始结构为 3，首次保存认知时升级为 4，首次写入关注时升级为 5，首次预留思考运行时升级为 6。参见[技术架构](docs/03-技术架构.md)。
+根包负责应用装配，`packages/` 提供内核、能力协议和 CLI，`plugins/builtin/` 提供存储、记忆、检索、认知、持续关注和思考。默认通过 Cordis 组合内置能力，外部插件数量为零时仍可使用。SQLite 初始结构为 3，首次保存认知时升级为 4，首次写入关注时升级为 5，首次预留思考运行时升级为 6。参见[技术架构](docs/03-技术架构.md)。
 
 **接手开发：** [当前进度和下一项验收](docs/10-开发路线.md) · [Codex Cloud 环境与首个任务示例](docs/13-云端开发与交接.md) · [工程约定](AGENTS.md)
 
@@ -110,7 +110,7 @@ node dist/index.js focus show restore
 
 ## 手动思考（离线原型）
 
-`think` 不接受指定题目。每次明确提供一个 local 范围、本轮许可和字节预算。以下示例只用合成数据和内置算法，不需要模型、插件或账号。首次预留运行会升级到结构 6，请使用独立目录。
+`think` 不接受指定题目。每次明确提供一个 local 范围、本轮许可和字节预算。以下示例只用合成数据和内置算法，不需要模型、插件或账号。首次预留运行会升级到结构 6，旧版程序可能无法再打开该库。示例使用独立目录，已有试验库请先备份。
 
 ```bash
 export JIANZHI_HOME="$(mktemp -d)"
@@ -118,9 +118,13 @@ node dist/index.js init
 node dist/index.js remember "批量处理能缩短等待吗？" --ref batch
 node dist/index.js remember "逐条处理：等待 12 分钟" --ref a --link batch
 node dist/index.js remember "批量处理：等待 6 分钟" --ref b --link batch
-node dist/index.js think --scope main --allow local.think --bytes 8192
+node dist/index.js think --scope main --allow local.think --bytes 8192 --id first
 node dist/index.js remember "批量处理：等待 15 分钟" --ref c --link batch
+node dist/index.js think --scope main --allow local.think --bytes 8192 --id second
 node dist/index.js think --scope main --allow local.think --bytes 8192
+node dist/index.js thoughts first --scope main
 ```
 
-第二次会发现批量组中位数为 10.5 分钟，但存在慢于 12 分钟的样本。不能据此推断因果关系。支持的问句、对照与退让条件见[自主思考与持续关注](docs/06-自主思考与持续关注.md)。
+首轮每组仅有一条记录，静默保存进度。第二轮批量组中位数从 6 分钟变为 10.5 分钟，新增的 15 分钟样本慢于 12 分钟的对照值。第三轮没有新依据，不再调查。这些样本无法证明因果关系。
+
+`thoughts [id] --scope main` 只读查看当时的原文、判断、其他解释、未决问题和消耗。省略标识可查看该范围内的运行历史。调查不会自动改变认知、关闭关注或向外发送消息。支持的问句和使用限制见[自主思考与持续关注](docs/06-自主思考与持续关注.md)。

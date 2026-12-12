@@ -210,6 +210,10 @@ test("lease expiry during reservation prevents even the first call", async t => 
   await assert.rejects(run(), /许可/);
   assert.equal(calls, 0);
   assert.equal(log().at(-1).usage.calls, 0);
+  policy.permits = () => true;
+  await assert.rejects(run(), /已使用/);
+  assert.equal((await run({ id: "fresh" })).status, "completed");
+  assert.equal(calls, 1);
 });
 
 test("a shared origin can support a commitment and an independent opportunity", async t => {
@@ -223,4 +227,135 @@ test("a shared origin can support a commitment and an independent opportunity", 
   assert.equal((await run()).kind, "commitment");
   assert.equal((await run({ id: "two" })).kind, "opportunity");
   assert.equal(await run({ id: "three" }), null);
+  focus.revoke(home, "main", "restore", 1);
+  note("fresh", "新观察", ["q"]);
+  const independent = await run({ id: "four" });
+  assert.equal(independent.focusId, "investigate");
+  assert.equal(independent.delta.previousId, "two");
+});
+
+test("only fresh linked evidence resumes a completed run, with a separate checkpoint", async t => {
+  const { run, provider, note, thinking, home } = await question(t);
+  const inputs = [];
+  provider.investigate = async input => {
+    inputs.push(input);
+    return input.records.length === 1 ? proposal : { ...proposal, counter: [1], useful: true };
+  };
+  const first = await run();
+  assert.equal(first.communication, "silent");
+  note("elsewhere", "无关");
+  note("e", "等待约六分钟", ["q"]);
+  assert.equal(await run({ id: "repeat" }), null);
+  assert.equal(inputs.length, 1);
+  note("x", "更慢", ["q"]);
+  const second = await run({ id: "second" });
+  assert.deepEqual(second.delta, { previousId: "test", added: [1], revised: [0], removed: 0,
+    reused: false, findingChanged: false, newCounter: true });
+  assert.equal(second.communication, "review");
+  assert.equal(inputs[1].previous, undefined);
+  note("y", "再次观察", ["q"]);
+  const third = await run({ id: "third" });
+  assert.equal(third.communication, "silent");
+  assert.deepEqual(inputs[2].records, ["等待约六分钟", "更慢", "再次观察"]);
+  const { finding, unknown, resumeWhen } = proposal;
+  assert.deepEqual(inputs[2].previous, { finding, unknown, resumeWhen });
+  assert.equal(third.usage.inputBytes, Buffer.byteLength(JSON.stringify(inputs[2])));
+  assert.deepEqual(third.delta, { previousId: "second", added: [2], revised: [], removed: 0,
+    reused: true, findingChanged: false, newCounter: false });
+  const [latest, middle, initial] = thinking.history(home, "main");
+  assert.equal(latest.previousFinding, proposal.finding);
+  assert.equal(middle.outdated, false);
+  assert.equal(initial.outdated, true);
+  assert.equal(initial.run.evidence[0].sequence, 2);
+  assert.deepEqual(thinking.history(home, "other"), []);
+  assert.throws(() => thinking.history(home, ""));
+});
+
+test("corrections, reversions, unlinks and a model change cannot recycle old claims", async t => {
+  const { run, provider, note, thinking, home } = await question(t);
+  const seen = [];
+  provider.investigate = async input => { seen.push(input); return proposal; };
+  await run();
+  note("e", "更正", ["q"]);
+  const correction = await run({ id: "correct" });
+  assert.deepEqual(correction.delta.revised, [0]);
+  assert.equal(correction.delta.reused, false);
+  note("e", "等待约六分钟", ["q"]);
+  const reversal = await run({ id: "reverse" });
+  assert.equal(reversal.delta.previousId, "correct");
+  assert.equal(reversal.delta.reused, false);
+  assert.deepEqual(thinking.history(home, "main", "correct")[0].records, ["更正"]);
+  provider.model = "different";
+  note("more", "新证据", ["q"]);
+  const switched = await run({ id: "switch", model: "different" });
+  assert.equal(switched.delta.reused, false);
+  note("more", "已移出");
+  const unlinked = await run({ id: "unlink", model: "different" });
+  assert.equal(unlinked.delta.removed, 1);
+  assert.deepEqual(seen.at(-1).records, ["等待约六分钟"]);
+  assert.ok(seen.every(input => !input.previous));
+});
+
+test("mute permits quiet investigation, unmute does not replay it, revoke hides its history", async t => {
+  const { run, provider, note, thinking, home, focus } = await question(t);
+  note("x", "例外", ["q"]);
+  focus.change(home, "main", "study", 1, { action: "mute" });
+  provider.investigate = async () => ({ ...proposal, useful: true, counter: [1] });
+  assert.equal((await run()).communication, "silent");
+  assert.equal(thinking.history(home, "main")[0].run.result.useful, true);
+  focus.change(home, "main", "study", 2, { action: "unmute" });
+  assert.equal(await run({ id: "later" }), null);
+  focus.revoke(home, "main", "study", 3);
+  note("y", "新观察", ["q"]);
+  assert.equal(await run({ id: "after" }), null);
+  assert.deepEqual(thinking.history(home, "main", "test"), []);
+});
+
+test("a record shared with a revoked focus cannot be silently omitted from a comparison", async t => {
+  const { run, note, create, focus, home, thinking } = await question(t);
+  const other = note("another", "另一个问题");
+  create("other", "opportunity", "another", other.sequence);
+  note("x", "反例：共享记录", ["q", "another"]);
+  const first = await run();
+  assert.equal(first.focusId, "study");
+  focus.revoke(home, "main", "other", 1);
+  note("y", "新观察", ["q"]);
+  assert.equal(await run({ id: "later" }), null);
+  assert.deepEqual(thinking.history(home, "main"), []);
+  note("x", "修订后不再共享", ["q"]);
+  const updated = await run({ id: "updated" });
+  assert.equal(updated.delta?.reused ?? false, false);
+  const [report] = thinking.history(home, "main");
+  assert.equal(report.previousFinding, undefined);
+  assert.deepEqual(report.records, ["等待约六分钟", "新观察", "修订后不再共享"]);
+});
+
+test("a clock rollback never reveals a future conclusion or sidesteps a revocation", async t => {
+  const now = Date.parse("2026-01-11T12:00:00Z");
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const { run, thinking, focus, home } = await question(t);
+  t.mock.timers.tick(1000);
+  await run();
+  t.mock.timers.setTime(now);
+  assert.throws(() => thinking.history(home, "main"), /时钟/);
+  await assert.rejects(run({ id: "early" }), /时钟/);
+  t.mock.timers.tick(2000);
+  focus.revoke(home, "main", "study", 1);
+  t.mock.timers.setTime(now + 1000);
+  assert.throws(() => thinking.history(home, "main"), /时钟/);
+  t.mock.timers.tick(2000);
+  assert.deepEqual(thinking.history(home, "main"), []);
+});
+
+test("an abstention retains a receipt and never provides a fabricated checkpoint", async t => {
+  const { provider, run, thinking, note, home } = await question(t);
+  provider.investigate = async () => null;
+  assert.equal((await run()).status, "abstained");
+  const [{ run: receipt }] = thinking.history(home, "main");
+  assert.equal(receipt.result, undefined);
+  assert.equal(receipt.communication, "silent");
+  assert.equal(await run({ id: "idle" }), null);
+  note("more", "新增记录", ["q"]);
+  provider.investigate = async input => { assert.equal(input.previous, undefined); return proposal; };
+  assert.equal((await run({ id: "new" })).delta, undefined);
 });

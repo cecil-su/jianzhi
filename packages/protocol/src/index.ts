@@ -95,4 +95,4 @@ export type { Citation, Candidate, Checked, Extraction, ExtractionPolicy, Extrac
 
 export type { Focus, FocusChange, FocusItem, FocusNotice, FocusRevision, FocusSpec, Pointer } from "./focus.js";
 
-export type { Investigation, Investigator, Proposal, ResearchView, Thinking, ThinkPolicy, ThinkRequest, ThinkRun } from "./thinking.js";
+export type { Investigation, Investigator, Proposal, ResearchView, Thinking, ThinkPolicy, ThinkReport, ThinkRequest, ThinkRun } from "./thinking.js";

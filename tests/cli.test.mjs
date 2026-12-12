@@ -145,3 +145,40 @@ test("focus CLI checks activation before closure and preserves a silent archive"
   assert.equal(focus("show", "restore").items[0].quotes.resolution, "已核对恢复");
   assert.equal(run(home, "doctor").schemaVersion, 5);
 });
+
+test('manual think compares rounds across processes and only surfaces a useful change', () => {
+  const home = join(root, 'think');
+  const think = (id, permission = 'local.think', bytes = '8192') =>
+    run(home, 'think', '--scope', 'main', '--allow', permission, '--bytes', bytes, '--id', id);
+  run(home, 'init');
+  run(home, 'remember', '批量处理能缩短等待吗？', '--ref', 'batch');
+  run(home, 'remember', '逐条处理：等待 12 分钟', '--ref', 'a', '--link', 'batch');
+  run(home, 'remember', '批量处理：等待 6 分钟', '--ref', 'b', '--link', 'batch');
+  assert.equal(think('first', 'anything').ok, false);
+  assert.equal(think('first', 'local.think', '10').ok, false);
+  assert.deepEqual(run(home, 'thoughts', '--scope', 'main').reports, []);
+  assert.equal(run(home, 'status').schemaVersion, 3);
+  const first = think('first');
+  assert.equal(first.run.communication, 'silent');
+  assert.equal(first.run.result, undefined);
+  assert.equal(first.run.usage.calls, 1);
+  run(home, 'remember', '批量处理：等待 15 分钟', '--ref', 'c', '--link', 'batch');
+  const second = think('second');
+  assert.equal(second.run.communication, 'review');
+  assert.equal(second.run.delta.previousId, 'first');
+  assert.equal(second.run.delta.reused, true);
+  assert.equal(second.run.delta.findingChanged, true);
+  assert.equal(second.run.delta.newCounter, true);
+  assert.deepEqual(second.run.delta.added, [2]);
+  assert.match(second.previousFinding, /6分钟/);
+  assert.match(second.run.result.finding, /10\.5分钟/);
+  assert.deepEqual(second.run.result.counter, [2]);
+  assert.equal(second.records[2], '批量处理：等待 15 分钟');
+  assert.equal(second.run.evidence[2].sequence, 4);
+  assert.equal(think('third').run, null);
+  assert.equal(run(home, 'thoughts', '--scope', 'main').reports.length, 2);
+  const [initial] = run(home, 'thoughts', 'first', '--scope', 'main').reports;
+  assert.equal(initial.run.result.finding, second.previousFinding);
+  assert.equal(initial.records.length, 2);
+  assert.equal(run(home, 'doctor').schemaVersion, 6);
+});
