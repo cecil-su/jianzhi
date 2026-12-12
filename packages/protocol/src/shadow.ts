@@ -20,6 +20,7 @@ export type ShadowRevision = {
   turnHash: string;
   cutoff: number;
   algorithm: "literal-confirmed-v1";
+  dependencies: { ref: string; mindId?: string }[];
   baseline: ShadowChoice | null;
   candidate: ShadowChoice | null;
   seal: string;

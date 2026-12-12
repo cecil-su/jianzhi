@@ -11,6 +11,9 @@ function cite(scope: string, view: ShadowView, row: RecordInfo): Citation {
 // passage per arm. If the first passage exceeds the budget, do not truncate it.
 export function choose(scope: string, view: ShadowView, query: string) {
   const budget = 4096;
+  // Even abstention can depend on an oversized or ambiguous match.
+  // Retain only internal deletion keys, never additional passages.
+  const dependencies: ShadowRevision["dependencies"] = [];
   const heads = new Map<string, RecordInfo>();
   let baseline: ShadowChoice | null = null;
   let matched = false;
@@ -21,6 +24,7 @@ export function choose(scope: string, view: ShadowView, query: string) {
     const body = view.body(row.id);
     if (!canonical(body).includes(query)) continue;
     matched = true;
+    dependencies.push({ ref: row.ref });
     const bytes = Buffer.byteLength(body);
     if (bytes <= budget) baseline = { evidence: cite(scope, view, row), bytes };
   }
@@ -36,11 +40,12 @@ export function choose(scope: string, view: ShadowView, query: string) {
         row.eventKey !== evidence.eventKey || evidence.instance !== view.instance ||
         evidence.source !== "local" || evidence.scope !== scope || view.body(row.id) !== text ||
         !canonical(text).includes(query)) continue;
+    dependencies.push({ ref: row.ref, mindId: id });
     choices.set(row.eventKey, { evidence, bytes: Buffer.byteLength(text), mindId: id, mindVersion: version });
   }
   const [item] = choices.values();
   const candidate = choices.size === 1 && item && item.bytes <= budget ? item : null;
-  return { baseline, candidate };
+  return { baseline, candidate, dependencies };
 }
 
 export function expected(scope: string, view: ShadowView, first: ShadowRevision, ref: string, sequence: number) {

@@ -49,6 +49,7 @@ test("untrusted fields cannot opt in, switch branches or send a verdict in the f
     { parts: [user("输入"), user("输入")] }, { parts: [{ ...user("输入"), approved: true }] },
     { parts: [{ kind: "system", text: "输入" }] }]) fail(grant, { ...valid, ...patch });
   for (const bad of [" ", "密码=sensitive-fixture", "a".repeat(257)]) fail(permit(bad), frame(user(bad)));
+  fail(permit("\uFFFD"), frame(user("\uD800")));
   const nonUser = ["derived", "history", "injected"].map(kind => ({ kind, text: "输入" }));
   assert.deepEqual(shadow.predict(join(home, "missing"), grant, frame(...nonUser)), { ignored: true });
   assert.equal(storage.status(home).schemaVersion, 3);
@@ -177,4 +178,30 @@ test("old backups never reopen a scored sample and cannot restore a manually for
   }
   assert.throws(() => shadow.predict(target, permit("合成"), frame(user("合成"))), /排除/);
   assert.throws(() => shadow.predict(target, permit("资料"), frame(user("资料"))), /排除/);
+});
+
+test("ambiguous and oversized matches remain forgettable even when neither was displayed", () => {
+  const { home, note, confirm, predict, score, report } = fixture();
+  note("a", "惯例甲");
+  confirm("a", 1, "惯例甲", "one");
+  note("b", "惯例乙");
+  confirm("b", 2, "惯例乙", "two");
+  note("c", "惯例丙");
+  note("long", "超长" + "测".repeat(2000));
+  const a = score(predict("ambiguous", "惯例"), "silent");
+  assert.equal(a.candidate, null);
+  assert.equal(a.baseline.evidence.ref, "c");
+  assert.equal(a.dependencies, undefined);
+  const b = score(predict("oversized", "超长"), "unknown");
+  assert.equal(b.candidate, null);
+  assert.equal(b.baseline, null);
+  const file = join(home, "old.jz");
+  const target = join(home, "copy");
+  storage.privacy.backup(home, file);
+  assert.equal(storage.privacy.forget(home, route, "b", 2).shadow, 1);
+  assert.equal(storage.privacy.forget(home, route, "long", 4).shadow, 1);
+  assert.equal(report().evaluated + report().unknown, 0);
+  storage.privacy.restore(home, file, target);
+  assert.throws(() => shadow.show(target, "main", "ambiguous"));
+  assert.throws(() => shadow.show(target, "main", "oversized"));
 });

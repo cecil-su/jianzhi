@@ -7,7 +7,7 @@ import { choose, expected, summarize } from "./compare.js";
 
 function seal(scope: string, row: Omit<ShadowRevision, "seal">) {
   return hash(JSON.stringify([scope, row.id, row.savedAt, row.nonce, row.queryHash, row.turnHash,
-    row.algorithm, row.split, row.cutoff, row.baseline, row.candidate]));
+    row.algorithm, row.split, row.cutoff, row.baseline, row.candidate, row.dependencies]));
 }
 
 function receipt({ id, split, savedAt, seal }: ShadowRevision) {

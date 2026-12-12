@@ -43,7 +43,7 @@ export function accept(request: unknown, envelope: unknown) {
   const users = parts.filter(p => p.kind === "user");
   if (!users.length) return null;
   const text = users[0]!.text;
-  if (users.length !== 1 || hash(text) !== permit.userHash) throw new Error("无法核对单条用户输入。");
+  if (users.length !== 1 || !text.isWellFormed() || hash(text) !== permit.userHash) throw new Error("无法核对单条用户输入。");
   const query = canonical(text);
   if (!query || query.length > 256 || text.includes("\0") || sensitive.test(text) || sensitive.test(query)) {
     throw new Error("检索词无效或疑似含凭据。");

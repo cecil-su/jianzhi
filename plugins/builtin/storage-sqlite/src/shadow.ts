@@ -23,7 +23,8 @@ export function pruneSamples(db: DatabaseSync, streamId: number, policy: Restric
   const affected = new Map<string, ShadowRevision>();
   for (const row of db.prepare("SELECT topic,content FROM shadow_revisions WHERE stream_id=?").iterate(streamId)) {
     const sample: ShadowRevision = { ...JSON.parse(String(row.content)), id: String(row.topic) };
-    if ([sample.baseline, sample.candidate].some(choice => choice &&
+    if (sample.dependencies.some(key => key.ref === ref || (key.mindId && policy.has("mind_revisions", key.mindId))) ||
+        [sample.baseline, sample.candidate].some(choice => choice &&
         (choice.evidence.ref === ref || (choice.mindId && policy.has("mind_revisions", choice.mindId)))) ||
         (typeof sample.outcome === "object" && sample.outcome?.ref === ref)) {
       affected.set(sample.id, sample);

@@ -22,7 +22,7 @@ function prediction(v, id) {
   return {
     id, version: 1, savedAt: v.now, queryHash: digest("query-" + id), turnHash: digest("turn-" + id),
     cutoff: v.position.sequence, algorithm: "literal-confirmed-v1", split: "regression", seal: digest("seal-" + id),
-    baseline: null, candidate: null, nonce: digest("salt-" + id),
+    baseline: null, candidate: null, dependencies: [], nonce: digest("salt-" + id),
   };
 }
 const append = (home, id, overrides, route) => write(home, v => {
