@@ -1,6 +1,4 @@
-export function normalize(text: string) {
-  return text.normalize("NFKC").toLowerCase();
-}
+import { normalize } from "@jianzhi/protocol";
 
 // Index overlapping pairs for Chinese and identifiers. Only search for a
 // necessary subset of the pairs; always verify the whole literal in the body.

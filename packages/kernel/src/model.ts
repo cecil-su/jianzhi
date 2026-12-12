@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { z } from "zod";
-import type { Config } from "../config.js";
+import type { Config } from "./config.js";
 
 const reply = z.strictObject({
   version: z.literal(1), text: z.string().trim().min(1).max(65536),

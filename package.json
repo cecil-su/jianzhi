@@ -10,14 +10,19 @@
   "bin": {
     "jianzhi": "./dist/index.js"
   },
+  "workspaces": ["packages/*", "plugins/builtin/*"],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -b",
     "start": "node dist/index.js",
     "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "commander": "15.1.0",
-    "zod": "4.6.7"
+    "@jianzhi/protocol": "0.1.0-dev.0",
+    "@jianzhi/kernel": "0.1.0-dev.0",
+    "@jianzhi/cli": "0.1.0-dev.0",
+    "@jianzhi/storage-sqlite": "0.1.0-dev.0",
+    "@jianzhi/memory": "0.1.0-dev.0",
+    "@jianzhi/retrieval": "0.1.0-dev.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

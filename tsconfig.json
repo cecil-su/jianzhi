@@ -1,21 +1,31 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
     "rootDir": "src",
     "outDir": "dist",
-    "types": [
-      "node"
-    ],
-    "strict": true,
-    "noEmitOnError": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": true
+    "tsBuildInfoFile": "dist/build.tsbuildinfo"
   },
   "include": [
     "src/**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "./packages/protocol"
+    },
+    {
+      "path": "./packages/kernel"
+    },
+    {
+      "path": "./packages/cli"
+    },
+    {
+      "path": "./plugins/builtin/storage-sqlite"
+    },
+    {
+      "path": "./plugins/builtin/memory"
+    },
+    {
+      "path": "./plugins/builtin/retrieval"
+    }
   ]
 }

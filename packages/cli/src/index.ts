@@ -1,0 +1,129 @@
+import { stripVTControlCharacters } from "node:util";
+import { dataHome, generate, type Runtime } from "@jianzhi/kernel";
+import { destination, type Health } from "@jianzhi/protocol";
+import { Command, CommanderError } from "commander";
+
+export async function runCli(runtime: Runtime, version: string, argv: string[],
+                             output: Pick<Console, "log" | "error"> = console): Promise<number> {
+  const cli = new Command()
+    .name("jianzhi")
+    .exitOverride()
+    .configureOutput({ writeOut: s => output.log(s.trimEnd()), writeErr: s => output.error(s.trimEnd()) })
+    .description("渐知 · 个人智能核心")
+    .version(version)
+    .option("--home <path>", "指定独立数据目录（绝对路径）")
+    .option("--json", "输出结构化结果");
+
+  function home() {
+    return dataHome(cli.opts().home);
+  }
+
+  function show(data: object, message: string) {
+    output.log(cli.opts().json ? JSON.stringify({ ok: true, ...data }) : stripVTControlCharacters(message));
+  }
+
+  function report(result: Health, label: string, probe?: { tokens?: number | undefined }) {
+    show({ ...result, probe }, [
+      `渐知 · ${label}`, `数据目录：${result.home}`, `存储结构版本：${result.schemaVersion}`,
+      `初始化时间：${result.initializedAt}`,
+      result.model ? `模型偏好：${result.model.provider}/${result.model.id}` : "未指定模型偏好",
+      probe ? `模型探测通过 · tokens: ${probe.tokens ?? "未知"}` : "未发送模型请求",
+    ].join("\n"));
+  }
+
+  cli.command("init").description("创建本地配置和数据库，保留已有数据").action(() => {
+    const result = runtime.require("storage").initialize(home());
+    report(result, result.created ? "初始化完成" : "已初始化，未修改");
+  });
+
+  cli.command("status").description("离线检查配置和数据库").action(() => {
+    report(runtime.require("storage").status(home()), "本地状态正常");
+  });
+
+  cli.command("doctor").description("检查存储状态，可选模型探测")
+    .option("--probe", "发送一次固定测试消息，可能消耗额度")
+    .option("--adapter <path>", "可信模型程序的绝对路径")
+    .action(({ probe, adapter }) => {
+      const result = runtime.require("storage").status(home(), { check: true });
+      if (!probe) return report(result, "本地检查通过");
+      const response = generate(adapter, result.model, "Reply with exactly JIANZHI_OK");
+      if (response.text !== "JIANZHI_OK") throw new Error("模型探测回复不符合预期。");
+      report(result, "检查通过", { tokens: response.tokens });
+    });
+
+  cli.command("ask <message>").description("仅向指定模型程序发送本条消息，不附加或保存记忆")
+    .option("--adapter <path>", "可信模型程序的绝对路径")
+    .action((message, { adapter }) => {
+      const reply = generate(adapter, runtime.require("storage").status(home()).model, message);
+      show(reply, reply.text);
+    });
+
+  cli.command("remember <text>").description("记录原生经历；相同引用追加修订")
+    .option("--scope <name>", "范围", "main")
+    .option("--ref <id>", "稳定引用，缺省生成新编号")
+    .option("--link <refs...>", "显式关联同范围已有引用")
+    .action((text, { scope, ref, link }) => {
+      const result = runtime.require("memory").remember(home(), scope, text, ref, link);
+      show(result, `已记录 ${result.scope} · ${result.ref} · 序号 ${result.sequence}`);
+    });
+
+  function scoped(command: Command) {
+    return command.option("--source <name>", "来源", "local").option("--scope <name>", "范围", "main");
+  }
+
+  scoped(cli.command("cursor").description("读取指定范围的导入位置，不返回正文"))
+    .action(({ source, scope }) => {
+      const position = runtime.require("memory").cursor(home(), destination(source, scope));
+      show({ cursor: position }, position ? `版本 ${position.revision} · 序号 ${position.sequence}` : "未导入");
+    });
+
+  async function readBatch() {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    if (process.stdin.isTTY) throw new Error("请通过标准输入传入 JSON。");
+    for await (const chunk of process.stdin) {
+      total += chunk.length;
+      if (total > 32 * 1024 * 1024) throw new Error("输入超过 32 MiB。");
+      chunks.push(chunk);
+    }
+    try {
+      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+    } catch {
+      throw new Error("请检查输入的 UTF-8 JSON。");
+    }
+  }
+
+  scoped(cli.command("ingest").description("从标准输入导入通用经历快照，需显式指定外部来源"))
+    .action(async ({ source, scope }) => {
+      const route = destination(source, scope);
+      if (route.source === "local") throw new Error("请通过 --source 指定非 local 来源。");
+      const input = await readBatch();
+      const result = runtime.require("memory").ingest(home(), route, input);
+      show(result, `${source}/${scope} · 版本 ${result.revision} · 新增 ${result.addedEvents} 个事件、${result.addedRecords} 条记录`);
+    });
+
+  scoped(cli.command("recall <query>").description("按原文片段或完整引用回忆"))
+    .option("--ref", "按引用精确定位")
+    .option("--at <time>", "按来源可见时间回放，须含时区")
+    .action((query, { source, scope, at, ref }) => {
+      const result = runtime.require("retrieval").recall(home(), destination(source, scope), query, at, ref);
+      const labels = { match: "命中", revision: "同项最新版本", linked: "明确关联" };
+      const lines = [`${source}/${scope} · ${result.asOf ?? "本地最新"} · ${result.records.length} 条资料`];
+      for (const record of result.records) {
+        const replaced = record.replacedBySequence ? ` · 已由序号 ${record.replacedBySequence} 替代` : "";
+        lines.push(`[${labels[record.reason]}] ${record.ref} · ${record.kind} · 序号 ${record.sequence} · ${record.visibleAt}${replaced}\n${record.body}`);
+      }
+      if (result.truncated) lines.push("结果已截断，可能缺少相关依据，请缩小检索范围。");
+      show(result, lines.join("\n"));
+    });
+
+  try {
+    await cli.parseAsync(argv, { from: "user" });
+    return 0;
+  } catch (error) {
+    if (error instanceof CommanderError) return error.exitCode;
+    const message = error instanceof Error ? error.message : "操作失败";
+    output.error(cli.opts().json ? JSON.stringify({ ok: false, error: message }) : `渐知：${message}`);
+    return 1;
+  }
+}

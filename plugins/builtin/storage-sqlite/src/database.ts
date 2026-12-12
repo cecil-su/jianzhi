@@ -1,7 +1,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { initialConfig, loadConfig } from "../config.js";
+import { initialConfig, loadConfig } from "@jianzhi/kernel";
 import { memorySchema } from "./schema.js";
 
 const applicationId = 0x4a5a4849; // JZHI

@@ -3,10 +3,15 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { test } from "node:test";
-import { recall } from "../dist/memory/recall.js";
-import { cursor, destination, ingest, remember } from "../dist/memory/sync.js";
-import { initialize, status } from "../dist/storage/database.js";
+import { after, test } from "node:test";
+import { destination } from "@jianzhi/protocol";
+import { startApplication } from "../dist/app.js";
+
+const runtime = await startApplication();
+after(() => runtime.dispose());
+const { recall } = runtime.require("retrieval");
+const { cursor, ingest, remember } = runtime.require("memory");
+const { initialize, status } = runtime.require("storage");
 
 const time = n => `2026-01-01T00:00:${String(n).padStart(2, "0")}.000Z`;
 const route = destination("journal", "garden");
