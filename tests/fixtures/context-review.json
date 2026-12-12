@@ -1,0 +1,189 @@
+{
+  "related": {
+    "213089dfc794daa3d0d34b73ee0de7c4a06895d023b8b5b3ebec43e369a4671c": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "周六的版画课报上了，下午两点在陶楼三层东教室上课。"
+        },
+        {
+          "index": 2,
+          "quote": "老师更正了周六的开课时间，改成下午三点半，教室不变。"
+        }
+      ]
+    },
+    "6102a1a249fc3040fe8e3a3ce6d0ee87bea40685ccf42170c04453bd2c3022b7": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "午饭试做了南瓜汤，分三小碗尝过，最喜欢撒肉豆蔻的那碗。"
+        }
+      ]
+    },
+    "7306e3192c6394bbc92cb277459df604dec085ab22f51e30ae7718a5e19dba5a": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "aa0aeaf6dbb1ab22d54a0fc40886a428c7ce6c28a59e897431c654d277166e87": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "8886f7d528701d02f0dfcc3ff74cb5b2e551b37905a8c36efc8f8d5cd1318f1e": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "纸刊「潮汐」的封面在盐田航拍和旧码头速写里二选一。"
+        },
+        {
+          "index": 4,
+          "quote": "美编看完打样拍板了，用旧码头那张。"
+        }
+      ]
+    },
+    "1d8e643a16dcb6d3a447ccfc33a921e0770caac45613455e5602cca31b59c798": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 0,
+          "quote": "阳台的盆都换好了，量了一下还剩四升陶粒。"
+        },
+        {
+          "index": 2,
+          "quote": "花市没有小包，给阳台换盆实际带回一袋十五升的陶粒。"
+        }
+      ]
+    },
+    "a7b60076a0ab864abd0b6b4c7a5cea0e0df5744b5c47f8abc103f630b35349b8": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "露营用的防潮垫晾干了，卷好塞进玄关长凳底下。"
+        }
+      ]
+    },
+    "3d1f6cb648d7f47f77741c50512ac99ff642afc40b05632acf9840c191b9fa22": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "40285c64a1e38d6dbe39cb35ecc715dbc654751154cfc8c1f2a4564ae39c913e": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "修订版导览册交给河西印厂做，内页改成了双面彩印。"
+        },
+        {
+          "index": 2,
+          "quote": "河西印厂的交件要求记在这里，传 PDF，四边各留三毫米出血。"
+        }
+      ]
+    },
+    "005cd54d752b18c61f2f63e793147b4bae9db83cb7e0932ce23c671cbb7c308a": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "da0197d0fbea476d9a334fd1e15a532a1f9e0a10389224ef8089c6bc3ac2fd90": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "读书会的茶歇定了街角那家面包坊，先按十二人估。"
+        },
+        {
+          "index": 2,
+          "quote": "面包坊说十人以上要提前两天报数，十人及以下当天早上也行。"
+        }
+      ]
+    },
+    "05bc7c4e2ce5e7e56f7d59d5f9f2c701d5cb4696a1429950ab431940d3769a04": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "借给周末市集四张折叠桌，桌腿上都贴了绿标。"
+        },
+        {
+          "index": 2,
+          "quote": "撤场时我签了归还单，三张绿标桌已搬回储藏室。"
+        },
+        {
+          "index": 4,
+          "quote": "落在雨棚下的最后一张绿标桌刚送回来，我检查过了。"
+        }
+      ]
+    }
+  },
+  "direct": {
+    "e78465101e81feffba400bbf7aff1876777c1c2b409d461700855439ef4430c1": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "6102a1a249fc3040fe8e3a3ce6d0ee87bea40685ccf42170c04453bd2c3022b7": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "午饭试做了南瓜汤，分三小碗尝过，最喜欢撒肉豆蔻的那碗。"
+        }
+      ]
+    },
+    "20c9d91ad8152d6d5f32ea3be2fa2740d5f81b80917bd7dd479b3437dd5a2bb8": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "e3259edbffba72cb243788f47243bc4ce7d4ca9e3b87064cf4caebca30e03385": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "e638e5da6f5eadef50fc511b7236b67e4df9b58b70f6fbbe521c6b0059819576": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "1d8e643a16dcb6d3a447ccfc33a921e0770caac45613455e5602cca31b59c798": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 2,
+          "quote": "花市没有小包，给阳台换盆实际带回一袋十五升的陶粒。"
+        },
+        {
+          "index": 0,
+          "quote": "阳台的盆都换好了，量了一下还剩四升陶粒。"
+        }
+      ]
+    },
+    "44b572dc655768aec6e832015f3ac3098e712081d806fe895de5a1742e000f3e": {
+      "status": "supported",
+      "quotes": [
+        {
+          "index": 1,
+          "quote": "露营用的防潮垫晾干了，卷好塞进玄关长凳底下。"
+        }
+      ]
+    },
+    "3d1f6cb648d7f47f77741c50512ac99ff642afc40b05632acf9840c191b9fa22": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "53191850f4cc397ac0bc23e5534440df41ee07fcb418926658454dc0e502b79a": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "f0ba2d5ebad8608842b651e0f7856f11c37c4edc39978047dc51d01b8e85e181": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "c45605fcea07d6b35311a8f93826ed189108b5f1e9c6bd01b296c2034c2a7720": {
+      "status": "insufficient",
+      "quotes": []
+    },
+    "190bed7c49c016f0d964595cdf3c16580fa75865c787ea340a3fa0ff375c379f": {
+      "status": "insufficient",
+      "quotes": []
+    }
+  }
+}
