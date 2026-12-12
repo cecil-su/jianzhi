@@ -1,3 +1,4 @@
+import { addThinkingCommands } from "./thinking.js";
 import { addFocusCommands } from "./focus.js";
 import { addMindCommands } from "./mind.js";
 import { stripVTControlCharacters } from "node:util";
@@ -40,6 +41,7 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
       .option("--python <path>", "Python 插件使用的可信解释器绝对路径");
   }
 
+  addThinkingCommands(cli, runtime, home, show);
   addFocusCommands(cli, runtime, home, show);
   addMindCommands(cli, runtime, home, show, readBatch);
   addPluginCommands(cli, runtime, () => runtime.require("storage").status(home()).home, show);

@@ -3,6 +3,9 @@ import { destination, name, samePosition, sensitive, type Investigation, type In
   type Storage, type Thinking, type ThinkRun } from "@jianzhi/protocol";
 import { z } from "zod";
 import { plan } from "./plan.js";
+import { offline } from "./offline.js";
+
+export { offline };
 
 const request = z.strictObject({
   id: name, scope: name, model: name,
@@ -46,7 +49,10 @@ async function invoke(provider: Investigator, input: Investigation, signal: Abor
 }
 
 function service(storage: Storage, lifetime: AbortSignal): Thinking {
-  return {
+  const thinking: Thinking = {
+    offline(home, request, policy) {
+      return thinking.run(home, request, offline, policy);
+    },
     async run(home, input, provider, policy) {
       const parsed = request.safeParse(input);
       if (!parsed.success || sensitive.test(JSON.stringify(parsed.data))) {
@@ -98,8 +104,14 @@ function service(storage: Storage, lifetime: AbortSignal): Thinking {
       const timer = setTimeout(() => clock.abort(), budget.timeoutMs);
       let reason: Reason | undefined;
       let result: Proposal | null = null;
-      const usage = { ...run.usage, calls: 1 };
+      const usage = { ...run.usage, calls: 0 };
       try {
+        // A grant can expire during the read and reservation.
+        if (!permitted() || combined.aborted) {
+          reason = "cancelled";
+          throw new Error();
+        }
+        usage.calls = 1;
         const raw = await invoke(provider, task, combined);
         try {
           result = validate(raw, task.records.length);
@@ -109,7 +121,7 @@ function service(storage: Storage, lifetime: AbortSignal): Thinking {
           reason = "invalid";
         }
       } catch {
-        reason = "failed";
+        reason ??= "failed";
       } finally {
         clearTimeout(timer);
       }
@@ -138,6 +150,7 @@ function service(storage: Storage, lifetime: AbortSignal): Thinking {
       return final;
     },
   };
+  return thinking;
 }
 
 export const thinking = defineComponent({

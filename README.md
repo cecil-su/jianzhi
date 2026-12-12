@@ -107,3 +107,20 @@ node dist/index.js focus show restore
 - `focus add <id> <kind>` 也支持 question、opportunity、prediction，这三类省略责任方、前提与关闭条件。承诺只有在确实无前提时才省略 --condition。可用 --scope 区分本地范围。
 - `focus progress` 和 `focus activate` 的参数相同，分别核对进度与生效前提。用 `focus rebind` 复核同一原始引用的新修订。操作者要亲自核对原文及回执含义。
 - `focus mute/unmute` 控制提醒，`pause/resume` 控制研究，`dismiss` 停止非承诺事项，`archive` 归档已处理事项，`revoke` 撤销该项关注的使用。每次选一个子命令，例如 `focus mute restore --expected 1`。详见[状态和使用边界](docs/06-自主思考与持续关注.md)。
+
+## 手动思考（离线原型）
+
+`think` 不接受指定题目。每次明确提供一个 local 范围、本轮许可和字节预算。以下示例只用合成数据和内置算法，不需要模型、插件或账号。首次预留运行会升级到结构 6，请使用独立目录。
+
+```bash
+export JIANZHI_HOME="$(mktemp -d)"
+node dist/index.js init
+node dist/index.js remember "批量处理能缩短等待吗？" --ref batch
+node dist/index.js remember "逐条处理：等待 12 分钟" --ref a --link batch
+node dist/index.js remember "批量处理：等待 6 分钟" --ref b --link batch
+node dist/index.js think --scope main --allow local.think --bytes 8192
+node dist/index.js remember "批量处理：等待 15 分钟" --ref c --link batch
+node dist/index.js think --scope main --allow local.think --bytes 8192
+```
+
+第二次会发现批量组中位数为 10.5 分钟，但存在慢于 12 分钟的样本。不能据此推断因果关系。支持的问句、对照与退让条件见[自主思考与持续关注](docs/06-自主思考与持续关注.md)。

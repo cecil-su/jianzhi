@@ -59,5 +59,6 @@ export interface ResearchView extends ReadView {
 }
 
 export interface Thinking {
+  offline(home: string, request: ThinkRequest, policy: ThinkPolicy): Promise<ThinkRun | null>;
   run(home: string, request: ThinkRequest, provider: Investigator, policy: ThinkPolicy): Promise<ThinkRun | null>;
 }
