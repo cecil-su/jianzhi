@@ -170,6 +170,7 @@ node --test tests/shadow-replay.test.mjs
 node tests/retrieval-study.mjs
 node tests/support-study.mjs
 node tests/span-study.mjs
+node tests/role-study.mjs
 ```
 
 演示使用临时库。收到“周末”时，先提交预测，只显示凭据。另一次调用核对正确原文后，才会显示字面检索选中的项目订餐记录和确认项方法选中的个人安排。脚本结束时清理自己的试验目录。
@@ -178,4 +179,8 @@ node tests/span-study.mjs
 
 [中文检索专项](docs/09-实验依据与验证方案.md)用七组合成题复核自然问法、时效、场景和人物关系。`retrieval-study.mjs` 只在临时目录回放这些题，输出逐题结果。`support-study.mjs` 再用 36 道新题区分相关性与证据是否充足。22 道证据题的正确原文均进入前三条，按信息类型重排后最终只命中 9 道。
 
-`span-study.mjs` 用 48 道新题分别核对笔记、直接作答的原句和短答案，并在隐藏唯一依据后重新选择。加入短语位置核对的方法在 32 道有依据题中有 11 道能选对原句且隐藏后静默。研究规则只在测试中运行，`recall`、`ask` 和 `shadow predict` 均未接入。
+`span-study.mjs` 用 48 道新题分别核对笔记、直接作答的原句和短答案，并在隐藏唯一依据后重新选择。加入短语位置核对的方法在 32 道有依据题中有 11 道能选对原句且隐藏后静默。
+
+`role-study.mjs` 用另 48 道题检查动作、对象、条件和方向。32 道有依据题中，正确句有 24 道进入前三句。字词匹配仅有 1 道选对且隐藏后静默。使用预制标注逐一核对片段后，程序在全部题目上静默，无法判断区分角色是否有帮助。这里只检验模拟输入，没有调用真实模型。
+
+研究规则只在测试中运行，`recall`、`ask` 和 `shadow predict` 均未接入。

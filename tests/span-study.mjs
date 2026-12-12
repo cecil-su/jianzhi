@@ -137,7 +137,7 @@ function grade(shadow, item, { receipt, prediction: { full, hidden } }) {
   const neighbour = gold && hidden.find(r => same(r.omitted.evidence, truth) && !equal(r.omitted, gold));
   if (gold) assert.ok(neighbour);
   const isolated = gold && extract(masked.omitted);
-  const row = { id, scene, axis, target, answer, isolated,
+  const row = { id, scene, axis, target, answer, isolated, shortlist: full.shortlist,
     inPool: !!gold && full.pool.some(e => same(e, truth)),
     inShortlist: !!gold && full.shortlist.some(s => equal(s, gold)),
     readerOnly: !!gold && isolated === answer, methods: {} };

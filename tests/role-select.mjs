@@ -24,7 +24,7 @@ export function indexFrames(rows) {
 
 // A unique question term distinguishes candidates better than a term
 // present in every option. Never estimate contrast using hidden sentences.
-function scoreTerms(examples) {
+export function scoreTerms(examples) {
   const questions = Object.values(examples).flat().map(([q]) => grams(q));
   const frequency = counts(questions);
   const rarity = t => Math.log((questions.length + 1) / (1 + (frequency.get(t) ?? 0)));
@@ -46,9 +46,11 @@ function scoreTerms(examples) {
   };
 }
 
+export const minimumCoverage = 0.62;
+
 function strongest(rows) {
   const [first, next] = rows.toSorted((a, b) => b.score - a.score);
-  if (!first || first.score < 0.62 || first.score - (next?.score ?? 0) < 0.08) return null;
+  if (!first || first.score < minimumCoverage || first.score - (next?.score ?? 0) < 0.08) return null;
   return first.index;
 }
 
@@ -60,7 +62,7 @@ function matches(a, b) {
 
 // Even when ignoring roles, each provided field may satisfy only one
 // requirement. There are at most five, including both directed endpoints.
-function covers(required, offered, bound) {
+export function covers(required, offered, bound) {
   if (!required.some(Boolean)) return false;
   function assign(i, used) {
     if (i === required.length) return true;
