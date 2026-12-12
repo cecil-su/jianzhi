@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('../dist/index.js', import.meta.url));
+const root = mkdtempSync(join(tmpdir(), 'jianzhi-测试-'));
+
+function run(home, ...args) {
+  const p = spawnSync(process.execPath, [cli, '--json', ...args], {
+    encoding: 'utf8', env: { ...process.env, JIANZHI_HOME: home }, timeout: 10000,
+  });
+  if (p.error) throw p.error;
+  const data = JSON.parse(p.status === 0 ? p.stdout : p.stderr);
+  assert.equal(p.status, data.ok ? 0 : 1);
+  return data;
+}
+
+test('status and offline doctor never initialize a missing home', () => {
+  const home = join(root, 'missing');
+  for (const cmd of ['status', 'doctor']) assert.equal(run(home, cmd).ok, false);
+  assert.equal(existsSync(home), false);
+  assert.equal(run('relative', 'init').ok, false);
+});
+
+test('init is idempotent; --home wins and local checks preserve user settings', () => {
+  const home = join(root, 'primary data');
+  const other = join(root, 'other');
+  const initial = run(other, '--home', home, 'init');
+  assert.equal(initial.created, true);
+  assert.equal(initial.schemaVersion, 1);
+  assert.equal(existsSync(other), false);
+  const path = join(home, 'config.json');
+  const config = JSON.parse(readFileSync(path, 'utf8'));
+  config.model.id = 'unconfigured-model';
+  writeFileSync(path, JSON.stringify(config));
+  const before = readFileSync(join(home, 'jianzhi.db'));
+  const repeated = run(home, 'init');
+  assert.equal(repeated.created, false);
+  assert.equal(repeated.initializedAt, initial.initializedAt);
+  assert.deepEqual(run(home, 'status').model, config.model);
+  assert.equal(run(home, 'doctor').ok, true);
+  assert.deepEqual(readFileSync(join(home, 'jianzhi.db')), before);
+});
+
+test('partial and invalid configurations fail closed without echoing input', () => {
+  const home = join(root, 'invalid');
+  assert.equal(run(home, 'init').created, true);
+  const path = join(home, 'config.json');
+  const bad = '{"version":1,"apiKey":"test-sensitive-value"}';
+  writeFileSync(path, bad);
+  const result = run(home, 'init');
+  assert.equal(result.ok, false);
+  assert.doesNotMatch(result.error, /test-sensitive-value/);
+  assert.equal(readFileSync(path, 'utf8'), bad);
+  const partial = mkdtempSync(join(root, 'partial-'));
+  writeFileSync(join(partial, 'config.json'), '{}');
+  assert.equal(run(partial, 'init').ok, false);
+  assert.equal(existsSync(join(partial, 'jianzhi.db')), false);
+});
+
+test('do not adopt a foreign database or downgrade a future schema', () => {
+  for (const sql of ['PRAGMA application_id = 0', 'PRAGMA user_version = 100']) {
+    const home = mkdtempSync(join(root, 'version-'));
+    assert.equal(run(home, 'init').ok, true);
+    const path = join(home, 'jianzhi.db');
+    const db = new DatabaseSync(path);
+    db.exec(sql);
+    db.close();
+    const before = readFileSync(path);
+    assert.equal(run(home, 'init').ok, false);
+    assert.equal(run(home, 'status').ok, false);
+    assert.deepEqual(readFileSync(path), before);
+  }
+});
