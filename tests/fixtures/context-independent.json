@@ -1,0 +1,492 @@
+[
+  {
+    "id": "ctxr01",
+    "question": "周六的版画课改到几点开始了，还是在原来的教室吗？",
+    "term": "版画课",
+    "notes": [
+      {
+        "ref": "class",
+        "text": "周六的版画课报上了，下午两点在陶楼三层东教室上课。",
+        "links": []
+      },
+      {
+        "ref": "tools",
+        "text": "刻刀和滚筒都能借，自己带围裙。",
+        "links": [
+          "class"
+        ]
+      },
+      {
+        "ref": "trial",
+        "text": "周日那场亲子版画课在一楼，上午九点开场。",
+        "links": []
+      },
+      {
+        "ref": "notice",
+        "text": "老师更正了周六的开课时间，改成下午三点半，教室不变。",
+        "links": [
+          "class"
+        ]
+      },
+      {
+        "ref": "paper",
+        "text": "在旧围裙的口袋里翻到了上次试印的小样。",
+        "links": []
+      }
+    ],
+    "needed": [
+      "class",
+      "notice"
+    ],
+    "irrelevant": [
+      "trial"
+    ]
+  },
+  {
+    "id": "ctxr02",
+    "question": "这回给读书会订茶歇，最晚得在什么时候把人数报过去？",
+    "term": "茶歇",
+    "notes": [
+      {
+        "ref": "club",
+        "text": "读书会的茶歇定了街角那家面包坊，先按十二人估。",
+        "links": []
+      },
+      {
+        "ref": "menu",
+        "text": "挑了咸卷和苹果派，饮料自己备。",
+        "links": [
+          "club"
+        ]
+      },
+      {
+        "ref": "team",
+        "text": "组会的茶歇找园区餐厅，提前一天中午报人数就行。",
+        "links": []
+      },
+      {
+        "ref": "count",
+        "text": "面包坊说十人以上要提前两天报数，十人及以下当天早上也行。",
+        "links": [
+          "club"
+        ]
+      },
+      {
+        "ref": "list",
+        "text": "读书会报名截止了，算上我一共九个人。",
+        "links": []
+      }
+    ],
+    "needed": [
+      "club",
+      "count",
+      "list"
+    ],
+    "irrelevant": [
+      "team"
+    ]
+  },
+  {
+    "id": "ctxr03",
+    "question": "寄给展馆的样书已经签收了吗？",
+    "term": "样书",
+    "notes": [
+      {
+        "ref": "parcel",
+        "text": "给展馆寄的两本样书已经交给快递。",
+        "links": []
+      },
+      {
+        "ref": "shop",
+        "text": "书店那份样书今天到了，店员签收时拍了张照片。",
+        "links": []
+      },
+      {
+        "ref": "route",
+        "text": "物流更新到展馆所在的片区了，显示正在派送。",
+        "links": [
+          "parcel"
+        ]
+      },
+      {
+        "ref": "catalog",
+        "text": "展馆还想要秋季书目，等封面定稿再发。",
+        "links": []
+      }
+    ],
+    "needed": [],
+    "irrelevant": [
+      "shop",
+      "catalog"
+    ]
+  },
+  {
+    "id": "ctxr04",
+    "question": "我上次做南瓜汤，觉得加哪种香料最合适？",
+    "term": "南瓜汤",
+    "notes": [
+      {
+        "ref": "soup",
+        "text": "午饭试做了南瓜汤，分三小碗尝过，最喜欢撒肉豆蔻的那碗。",
+        "links": []
+      },
+      {
+        "ref": "bread",
+        "text": "南瓜面包里加了肉桂，出炉时满屋都是香味。",
+        "links": []
+      },
+      {
+        "ref": "dinner",
+        "text": "在小馆喝到一碗加了孜然的南瓜汤，味道挺特别。",
+        "links": []
+      },
+      {
+        "ref": "bowl",
+        "text": "家里那套浅口汤碗只剩两个了。",
+        "links": []
+      }
+    ],
+    "needed": [
+      "soup"
+    ],
+    "irrelevant": [
+      "bread",
+      "dinner"
+    ]
+  },
+  {
+    "id": "ctxr05",
+    "question": "给纸刊做的「潮汐」这期，封面最后选了什么图？",
+    "term": "潮汐",
+    "notes": [
+      {
+        "ref": "print",
+        "text": "纸刊「潮汐」的封面在盐田航拍和旧码头速写里二选一。",
+        "links": []
+      },
+      {
+        "ref": "audio",
+        "text": "播客「潮汐」准备换封面，先试蓝底的贝壳。",
+        "links": []
+      },
+      {
+        "ref": "proof",
+        "text": "美编看完打样拍板了，用旧码头那张。",
+        "links": [
+          "print"
+        ]
+      },
+      {
+        "ref": "episode",
+        "text": "音频组也定下来了，贝壳换成白帆。",
+        "links": [
+          "audio"
+        ]
+      },
+      {
+        "ref": "inside",
+        "text": "纸刊的目录页用盐田那张做底图。",
+        "links": [
+          "print"
+        ]
+      }
+    ],
+    "needed": [
+      "print",
+      "proof"
+    ],
+    "irrelevant": [
+      "audio",
+      "episode",
+      "inside"
+    ]
+  },
+  {
+    "id": "ctxr06",
+    "question": "这周去取修好的台灯，店里最后约的是周几？",
+    "term": "台灯",
+    "notes": [
+      {
+        "ref": "lamp",
+        "text": "台灯送去换底座了，师傅说这周能修好。",
+        "links": []
+      },
+      {
+        "ref": "pickup",
+        "text": "这周三去柜台取。",
+        "links": [
+          "lamp"
+        ]
+      },
+      {
+        "ref": "shade",
+        "text": "另买的台灯罩周五去家居店自提。",
+        "links": []
+      },
+      {
+        "ref": "pickup",
+        "text": "原先的取件时间作废，等店里重新排好再约。",
+        "links": [
+          "lamp"
+        ]
+      },
+      {
+        "ref": "cord",
+        "text": "师傅发来照片，新底座配的是灰线。",
+        "links": [
+          "lamp"
+        ]
+      }
+    ],
+    "needed": [],
+    "irrelevant": [
+      "shade",
+      "cord"
+    ]
+  },
+  {
+    "id": "ctxr07",
+    "question": "我借给市集的折叠桌一共几张，已经全收回来了吗？",
+    "term": "折叠桌",
+    "notes": [
+      {
+        "ref": "market",
+        "text": "借给周末市集四张折叠桌，桌腿上都贴了绿标。",
+        "links": []
+      },
+      {
+        "ref": "chairs",
+        "text": "同车带去的六把椅子是社区中心的。",
+        "links": [
+          "market"
+        ]
+      },
+      {
+        "ref": "outing",
+        "text": "露营队上月借的两张折叠桌还在车库等我去拿。",
+        "links": []
+      },
+      {
+        "ref": "checkin",
+        "text": "撤场时我签了归还单，三张绿标桌已搬回储藏室。",
+        "links": [
+          "market"
+        ]
+      },
+      {
+        "ref": "last",
+        "text": "落在雨棚下的最后一张绿标桌刚送回来，我检查过了。",
+        "links": [
+          "checkin"
+        ]
+      }
+    ],
+    "needed": [
+      "market",
+      "checkin",
+      "last"
+    ],
+    "irrelevant": [
+      "outing",
+      "chairs"
+    ]
+  },
+  {
+    "id": "ctxr08",
+    "question": "这次阳台换盆用的陶粒，买回来多少升，最后剩下多少升？",
+    "term": "陶粒",
+    "notes": [
+      {
+        "ref": "plan",
+        "text": "阳台换盆原本打算买十升陶粒。",
+        "links": []
+      },
+      {
+        "ref": "bag",
+        "text": "花市没有小包，给阳台换盆实际带回一袋十五升的陶粒。",
+        "links": []
+      },
+      {
+        "ref": "office",
+        "text": "办公室那袋陶粒用完了，空袋收进了工具箱。",
+        "links": []
+      },
+      {
+        "ref": "left",
+        "text": "阳台的盆都换好了，量了一下还剩四升陶粒。",
+        "links": []
+      }
+    ],
+    "needed": [
+      "bag",
+      "left"
+    ],
+    "irrelevant": [
+      "plan",
+      "office"
+    ]
+  },
+  {
+    "id": "ctxr09",
+    "question": "周日那趟观鸟船具体从哪个码头上船？",
+    "term": "观鸟船",
+    "notes": [
+      {
+        "ref": "boat",
+        "text": "周日的观鸟船订好了，船班要看水位选码头。",
+        "links": []
+      },
+      {
+        "ref": "rule",
+        "text": "水位高就去北埠，低就去芦湾，周六晚上才公布。",
+        "links": [
+          "boat"
+        ]
+      },
+      {
+        "ref": "walk",
+        "text": "周六的岸边观鸟散步从北埠出发。",
+        "links": []
+      },
+      {
+        "ref": "past",
+        "text": "翻到上个月观鸟船的旧船票，那趟从芦湾开。",
+        "links": []
+      },
+      {
+        "ref": "kit",
+        "text": "望远镜和防雨罩已经装包。",
+        "links": [
+          "boat"
+        ]
+      }
+    ],
+    "needed": [],
+    "irrelevant": [
+      "walk",
+      "past",
+      "kit"
+    ]
+  },
+  {
+    "id": "ctxr10",
+    "question": "这次修订导览册，印厂要我交哪种格式的文件，需不需要留出血？",
+    "term": "导览册",
+    "notes": [
+      {
+        "ref": "poster",
+        "text": "海报在街口快印店做，只收原尺寸的图片。",
+        "links": []
+      },
+      {
+        "ref": "request",
+        "text": "快印店要一份高清图片，四边不用留出血。",
+        "links": [
+          "poster"
+        ]
+      },
+      {
+        "ref": "guide",
+        "text": "修订版导览册交给河西印厂做，内页改成了双面彩印。",
+        "links": []
+      },
+      {
+        "ref": "request",
+        "text": "河西印厂的交件要求记在这里，传 PDF，四边各留三毫米出血。",
+        "links": [
+          "guide"
+        ]
+      },
+      {
+        "ref": "web",
+        "text": "导览册的网页预览图导出为 PNG，裁掉出血。",
+        "links": [
+          "guide"
+        ]
+      }
+    ],
+    "needed": [
+      "guide",
+      "request"
+    ],
+    "irrelevant": [
+      "poster",
+      "web"
+    ]
+  },
+  {
+    "id": "ctxr11",
+    "question": "我在旧货集上看中的那台收音机最后成交价是多少？",
+    "term": "收音机",
+    "notes": [
+      {
+        "ref": "stall",
+        "text": "旧货集上看中一台木壳收音机，摊主开价八十。",
+        "links": []
+      },
+      {
+        "ref": "offer",
+        "text": "我还到六十，摊主说要跟合伙人商量。",
+        "links": []
+      },
+      {
+        "ref": "radio",
+        "text": "隔壁摊那台塑料壳收音机被人花五十买走了。",
+        "links": []
+      },
+      {
+        "ref": "spares",
+        "text": "回家找出两节新电池，想下回带去试机。",
+        "links": []
+      }
+    ],
+    "needed": [],
+    "irrelevant": [
+      "radio",
+      "spares"
+    ]
+  },
+  {
+    "id": "ctxr12",
+    "question": "我把露营用的防潮垫收在哪儿了？",
+    "term": "防潮垫",
+    "notes": [
+      {
+        "ref": "rack",
+        "text": "露营架最上层放帐篷，下面两格放炊具。",
+        "links": []
+      },
+      {
+        "ref": "mat",
+        "text": "露营用的防潮垫晾干了，卷好塞进玄关长凳底下。",
+        "links": []
+      },
+      {
+        "ref": "strap",
+        "text": "给卷垫换了条宽绑带，旧的留着捆天幕杆。",
+        "links": [
+          "mat"
+        ]
+      },
+      {
+        "ref": "guest",
+        "text": "客房备用的防潮垫放在衣柜顶上。",
+        "links": []
+      },
+      {
+        "ref": "stove",
+        "text": "把炉头装回了炊具袋。",
+        "links": [
+          "rack"
+        ]
+      }
+    ],
+    "needed": [
+      "mat"
+    ],
+    "irrelevant": [
+      "guest",
+      "rack"
+    ]
+  }
+]
