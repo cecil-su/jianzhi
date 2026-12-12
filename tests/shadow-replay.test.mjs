@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { normalize } from "@jianzhi/protocol";
+import { fallback } from "./shadow-overlap.mjs";
 import { startApplication } from "../dist/app.js";
 
 const app = await startApplication();
@@ -83,5 +84,53 @@ test("paired replay independent, sealed separately before evaluation", t => {
   const both = [...regression, ...independent];
   assert.equal(new Set(both.map(c => c.id)).size, both.length);
   assert.equal(new Set(both.map(c => fingerprint(c.query))).size, both.length);
-  replay(t, "independent", independent);
+  const { baseline, candidate } = replay(t, "independent", independent);
+  const frozen = { hit: 1, missed: 4, wrong: 0, unnecessary: 0, correctSilence: 2, bytes: 39 };
+  assert.deepEqual(baseline, frozen);
+  assert.deepEqual(candidate, frozen);
+});
+
+test("separate follow-up on fresh synthetic questions with a test-only partial match fallback", t => {
+  const file = samples("followup");
+  assert.equal(sha(file), "71a47e0cf071af992d2eafd0153ed80fe8bcd15e4b054907b4f8d96702831275");
+  const cases = JSON.parse(file);
+  const all = [...regression, ...JSON.parse(samples("independent")), ...cases];
+  assert.equal(new Set(all.map(c => fingerprint(c.query))).size, all.length);
+  const batch = cases.map(({ outcome: _hidden, ...sample }) => {
+    const receipt = predict(sample, "independent");
+    const proposed = fallback(app.require("storage"), receipt.home, sample.query);
+    return { ...receipt, proposed };
+  });
+  // The trial arm is outside the production protocol. Record only its ref,
+  // sequence and size alongside the original receipt in an isolated file.
+  const record = join(mkdtempSync(join(tmpdir(), "jianzhi-experiment-")), "sealed.json");
+  const serialized = JSON.stringify(batch);
+  const digest = sha(serialized);
+  writeFileSync(record, serialized, { flag: "wx", mode: 0o600 });
+  const sealed = readFileSync(record, "utf8");
+  assert.equal(sha(sealed), digest);
+  const totals = {};
+  const differences = [];
+  for (const [i, { id, home, seal, proposed }] of JSON.parse(sealed).entries()) {
+    const outcome = cases[i].outcome;
+    const result = app.require("shadow").score(home, { id, scope: "main", seal, outcome });
+    if (outcome === "unknown") continue;
+    const baseline = result.baseline;
+    const choices = { baseline, extended: baseline ?? proposed };
+    for (const [arm, choice] of Object.entries(choices)) {
+      const m = totals[arm] ??= { hit: 0, wrong: 0, missed: 0, unnecessary: 0, correctSilence: 0, bytes: 0 };
+      m.bytes += choice?.bytes ?? 0;
+      const status = outcome === "silent" ? (choice ? "unnecessary" : "correctSilence") :
+        !choice ? "missed" : choice.evidence.ref === outcome.ref &&
+          choice.evidence.sequence === outcome.sequence ? "hit" : "wrong";
+      m[status]++;
+      if (arm === "extended" && !baseline && choice) differences.push({ id, status });
+    }
+  }
+  assert.equal(cases.length, 12);
+  assert.equal(cases.filter(c => c.outcome === "silent").length, 4);
+  assert.equal(cases.filter(c => c.outcome === "unknown").length, 1);
+  t.diagnostic(JSON.stringify({ split: "followup", ...totals, differences }));
+  assert.deepEqual(totals.baseline, { hit: 0, wrong: 0, missed: 7, unnecessary: 0, correctSilence: 4, bytes: 0 });
+  assert.deepEqual(totals.extended, { hit: 0, wrong: 1, missed: 6, unnecessary: 1, correctSilence: 3, bytes: 183 });
 });

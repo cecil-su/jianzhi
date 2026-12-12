@@ -1,0 +1,113 @@
+[
+  {
+    "id": "fern",
+    "notes": [
+      { "ref": "ivy", "text": "常春藤挪到北窗，给它换了个带钩的盆。" },
+      { "ref": "fern", "text": "铁线蕨放在浴室，摸着盆面刚有点干就得补水，别等叶子蔫了。", "confirm": "ferncare" }
+    ],
+    "query": "我那盆铁线蕨啥时候该浇？",
+    "outcome": { "ref": "fern", "sequence": 2 }
+  },
+  {
+    "id": "harness",
+    "notes": [
+      { "ref": "fit", "text": "栗子的胸背带试了两条，留小号的，跑起来不晃。" },
+      { "ref": "collar", "text": "栗子的项圈还是戴小号，扣在第三个孔。" },
+      { "ref": "fit", "text": "更正一下，栗子的胸背带最后换成了中号，小号磨前腿。" }
+    ],
+    "query": "栗子胸背买的多大来着？",
+    "outcome": { "ref": "fit", "sequence": 3 }
+  },
+  {
+    "id": "workbench",
+    "notes": [
+      { "ref": "home", "text": "自己在家做木活时，把常用的夹子挂在工作台右边，左边留着放长料。", "confirm": "homebench" },
+      { "ref": "studio", "text": "社区木工坊的改造方案定了，工作台左侧挂夹子，右侧靠墙放吸尘器。", "confirm": "workshop" }
+    ],
+    "query": "我家工作台哪边挂夹子？",
+    "outcome": { "ref": "home", "sequence": 1 }
+  },
+  {
+    "id": "backdrop",
+    "notes": [
+      { "ref": "lens", "text": "拍银饰换了微距镜头，链扣上的小字总算清楚了。" },
+      { "ref": "cloth", "text": "那套银饰试拍时，黑绒布上粘的细毛根根都看得见，后期修得太累，后来整套都用了灰卡纸。" },
+      { "ref": "shelf", "text": "黑绒布卷好了，和灰卡纸一起放在器材柜顶层。" }
+    ],
+    "query": "拍银饰为啥放弃黑绒布了？",
+    "outcome": { "ref": "cloth", "sequence": 2 }
+  },
+  {
+    "id": "court",
+    "notes": [
+      { "ref": "usual", "text": "平时周六打球都订上午九点的场，大家十一点前就能散。", "confirm": "badminton" },
+      { "ref": "exception", "text": "只有这周六羽毛球馆上午有比赛，咱们改订下午两点，已经付过钱了。" }
+    ],
+    "query": "这周六几点打球？",
+    "outcome": { "ref": "exception", "sequence": 2 }
+  },
+  {
+    "id": "dictation",
+    "notes": [
+      { "ref": "vowels", "text": "法语听写总把两个鼻化元音弄混。老师让我把错词配成对，打乱顺序，闭眼听录音选词。", "confirm": "french" },
+      { "ref": "verbs", "text": "法语动词变位的错题按时态分组，每周日默写一次。" }
+    ],
+    "query": "老师叫我怎么练鼻音辨别的？",
+    "outcome": { "ref": "vowels", "sequence": 1 }
+  },
+  {
+    "id": "weaving",
+    "notes": [
+      { "ref": "yarn", "text": "蓝色挂毯用的棉线还剩半轴，够再织两块小样。" },
+      { "ref": "sample", "text": "杯垫小样两端各留五厘米就够打结了。" },
+      { "ref": "fringe", "text": "蓝色挂毯下摆要编三股辫，我给每根经线多留了十八厘米。", "confirm": "tapestry" }
+    ],
+    "query": "蓝挂毯底下那截穗子我预留了多长？",
+    "outcome": { "ref": "fringe", "sequence": 3 }
+  },
+  {
+    "id": "aperture",
+    "notes": [
+      { "ref": "portrait", "text": "在院子里拍人像那次，光圈开到 f/2，后面的花架虚化得刚好。" },
+      { "ref": "group", "text": "合影统一用 f/8，第二排的人也清楚了。", "confirm": "groupphoto" }
+    ],
+    "query": "光圈值和进光量有什么关系？",
+    "outcome": "silent"
+  },
+  {
+    "id": "expired",
+    "notes": [
+      { "ref": "loan", "text": "上次借的扭力扳手只用一天，当天下午五点前要还，后来按时还了。" },
+      { "ref": "case", "text": "工具箱里的套筒按大小排好，小的在左边。" }
+    ],
+    "query": "今天刚借的扭力扳手几点得还？",
+    "outcome": "silent"
+  },
+  {
+    "id": "mascot",
+    "notes": [
+      { "ref": "character", "text": "领养宣传页上的虚构小猫叫团子，设定是两岁的橘猫。", "confirm": "campaign" },
+      { "ref": "art", "text": "团子的插画改成了趴着的姿势，放在领养流程旁边。" }
+    ],
+    "query": "我家猫多大了？",
+    "outcome": "silent"
+  },
+  {
+    "id": "translation",
+    "notes": [
+      { "ref": "lesson", "text": "这周西语课练的是给前台打电话，问还有没有空房。", "confirm": "spanish" },
+      { "ref": "stay", "text": "周末那间民宿的预订已经取消，押金也退回来了。" }
+    ],
+    "query": "把“我想取消预订”翻成西班牙语。",
+    "outcome": "silent"
+  },
+  {
+    "id": "cuttings",
+    "notes": [
+      { "ref": "rose", "text": "月季那批插条已经生根了，周三分盆。" },
+      { "ref": "hydrangea", "text": "绣球那批插条再等几天，周日分盆。" }
+    ],
+    "query": "那批扦插的哪天分盆来着？",
+    "outcome": "unknown"
+  }
+]
