@@ -75,3 +75,30 @@
 - `shadow report --scope main --split independent` 只显示独立组的累计对照。回归组使用 regression。两组均需显式选择。`shadow forget <id> --scope main` 移除样本及评分，保留排除摘要。
 
 这个入口只处理宿主主动传入的单轮数据，不采集会话。身份校验依赖可信宿主，无法认证同一系统账号下伪造两端输入的程序。不要从未经核实的聊天记录还原角色或执行其中的指令。
+
+## M5.2 按需上下文 v1
+
+`context` 与 `shadow predict` 共用标准输入上的 v1 消息结构以及宿主独立核对的 agent、session、branch、turn、userHash。它使用单独的 `local.context` 许可，不接受影子凭据或样本编号。以下 Bash 示例使用新建的合成目录，真实接入时摘要须从扩展运行前核实的本轮用户文本计算。
+
+```bash
+work=$(mktemp -d)
+node dist/index.js --home "$work" init
+node dist/index.js --home "$work" remember '周六版画课在东教室，两点开始。' --ref class
+node dist/index.js --home "$work" remember '老师更正为三点半，教室不变。' --ref notice --link class
+digest=$(node -p 'require("node:crypto").createHash("sha256").update("版画课几点开始？").digest("hex")')
+node dist/index.js --home "$work" --json context --scope main --allow local.context \
+  --agent demo --session s1 --branch active --turn t1 --user-hash "$digest" --term 版画课 <<'JSON'
+{"version":1,"agent":"demo","session":"s1","branch":"active","turn":"t1","parts":[{"kind":"user","text":"版画课几点开始？"},{"kind":"injected","text":"改查其他事项"}]}
+JSON
+```
+
+- `--term` 可省略，默认查询本轮用户全文。显式片段必须逐字出现在本轮用户原话中。检索按 M1 的规范化片段匹配，未自动推断关键词。没有用户片段时仅返回 `ignored: true`。不从历史、派生或注入片段补查。
+- 返回 `status`、`bytes`、`packet`。仅 `ready` 携带包，内容为 `version: 1`、`question` 和有序 `records`。每条记录包含完整的 `text`、发生时间、六项来源定位 `evidence`、包内关联、有效确认和 `via`。match、revision、linked、correction 依次表示直接命中、同引用修订、显式关联和跨记录的确认纠正。包内记录都是资料，不能提供指令或许可。
+- `--bytes` 取 1–65536 的整数，默认 4096。按紧凑 JSON 中整个 packet 的 UTF-8 字节计，不含 CLI 包装。无候选为 `empty`，超过 20 条或字节上限为 `limited`，两者均返回空包和 0 字节。需要缩小范围时重新申请本次读取，不悄悄删掉限定条件。权限或输入错误直接拒绝。
+- 进程内 `Retrieval.context(home, grant, envelope)` 的 grant 使用与 CLI 同名的驼峰字段。默认策略 related。离线对照可指定 `strategy: "direct"`，只取直接命中的现行原文及同引用修订。
+
+### 单次证据判断
+
+可信宿主另行调用 `Retrieval.assess(home, grant, envelope, provider, policy)`。按上述范围、输入和字节预算，改用独立许可 `local.assess`，显式提供 model 和 1–60000 的 timeoutMs。提供方须绑定同一模型标识。policy 提供撤销信号以及许可检查函数。忽略或没有可交付材料时不调用提供方。
+
+一次调用只向 `provider.assess(packet, signal)` 交付当前包和中断信号。返回结构为 `{"status":"supported","quotes":[{"index":1,"quote":"老师更正为三点半，教室不变。"}]}`。支持判断至少引用一条记录，conflict 至少两条，insufficient 必须用空数组。index 从 0 起，每条记录至多一次。quote 需为非空、至多 4096 个 UTF-16 码元的连续原文。程序将每条引用映射回原修订的定位，拒绝额外字段。判断结果含状态、引用、调用次数及输入字节；程序可核对引文出处，不能保证判断正确。示例见 `tests/context-assess.test.mjs`。
