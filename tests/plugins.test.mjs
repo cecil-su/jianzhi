@@ -183,7 +183,7 @@ test("missing dependencies, malformed output and excess output cannot trigger fa
   assert.equal((await run("remember", "继续工作")).ok, true);
 });
 
-for (const mode of ["reenable", "dispose", "cursor"]) {
+for (const mode of ["reenable", "dispose", "cursor", "revoke"]) {
   test(`in-flight source response is discarded on ${mode}`, async t => {
     const { run, plugin, marker, runtime, home } = await setup(t, f => `
       import { serve } from ${sdk};
@@ -209,6 +209,7 @@ for (const mode of ["reenable", "dispose", "cursor"]) {
       assert.equal((await plugin("enable", base.id)).ok, true);
     }
     const route = { source: base.id, scope: "garden" };
+    if (mode === "revoke") runtime.require("storage").privacy.revoke(home, route);
     if (mode === "cursor") {
       runtime.require("memory").ingest(home, route, {
         version: 1, instance: "a", revision: 1,
@@ -221,6 +222,11 @@ for (const mode of ["reenable", "dispose", "cursor"]) {
     if (mode === "reenable") assert.match(result.error, /迟到/);
     const fresh = await startApplication();
     t.after(() => fresh.dispose());
+    if (mode === "revoke") {
+      assert.match(result.error, /撤权/);
+      assert.throws(() => fresh.require("memory").cursor(home, route), /撤权/);
+      return;
+    }
     const cursor = fresh.require("memory").cursor(home, route);
     assert.equal(cursor?.revision ?? null, mode === "cursor" ? 1 : null);
   });

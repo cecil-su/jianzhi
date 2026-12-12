@@ -64,6 +64,7 @@ export interface ReadView {
 }
 
 export interface Storage {
+  readonly privacy?: Privacy;
   research?<T>(home: string, route: Route, mode: "read" | "write", action: (view: ResearchView) => T): T;
   focusLog?<T>(home: string, route: Route, mode: "read" | "write", action: (view: RevisionLog<FocusRevision>) => T): T;
   journal?<T>(home: string, route: Route, mode: "read" | "write", action: (view: Journal) => T): T;
@@ -96,3 +97,15 @@ export type { Citation, Candidate, Checked, Extraction, ExtractionPolicy, Extrac
 export type { Focus, FocusChange, FocusItem, FocusNotice, FocusRevision, FocusSpec, Pointer } from "./focus.js";
 
 export type { Investigation, Investigator, Proposal, ResearchView, Thinking, ThinkPolicy, ThinkReport, ThinkRequest, ThinkRun } from "./thinking.js";
+
+export type PrivacyCounts = { records: number; mind: number; focus: number; thinking: number };
+
+// The storage owner enforces exclusions for every access to the stream.
+// Snapshots contain no configuration, executable programs or plugin grants.
+export interface Privacy {
+  revoke(home: string, route: Route): { revoked: true };
+  forget(home: string, route: Route, ref: string, sequence: number): PrivacyCounts;
+  purge(home: string, route: Route): PrivacyCounts;
+  backup(home: string, file: string): { digest: string };
+  restore(home: string, file: string, target: string): { restored: true; isolatedFocuses: number };
+}

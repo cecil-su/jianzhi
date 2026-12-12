@@ -2,12 +2,13 @@ import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { initialConfig, loadConfig } from "@jianzhi/kernel";
+import { verifyPolicy } from "./policy.js";
 import { memorySchema, revisionTables } from "./schema.js";
 
 const applicationId = 0x4a5a4849; // JZHI
-const versions = [1, 3, ...Object.values(revisionTables)];
+const versions = [1, 3, ...Object.values(revisionTables), 7];
 
-function verify(db: DatabaseSync) {
+export function verify(db: DatabaseSync, mode: "live" | "snapshot" = "live") {
   const id = db.prepare("PRAGMA application_id").get()?.application_id;
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
   if (id === applicationId && version === 2) {
@@ -22,6 +23,7 @@ function verify(db: DatabaseSync) {
       rows.some((row, i) => row.version !== versions[i] || typeof row.applied_at !== "string")) {
     throw new Error("数据库缺少有效迁移记录。");
   }
+  if (version === 7) verifyPolicy(db, mode);
   return { schemaVersion: version, initializedAt };
 }
 
@@ -29,6 +31,7 @@ export function withMemory<T>(home: string, write: boolean, action: (db: Databas
   status(home);
   const db = new DatabaseSync(join(home, "jianzhi.db"), { readOnly: !write });
   try {
+    if (write) db.exec("PRAGMA secure_delete=ON");
     db.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
     const info = verify(db);
     if (info.schemaVersion === 1) {
@@ -57,6 +60,7 @@ export function status(home: string, { check = false } = {}) {
   const config = loadConfig(home);
   const db = new DatabaseSync(file, { readOnly: true });
   try {
+    db.exec("BEGIN");
     const info = verify(db);
     if (check && db.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") {
       throw new Error("SQLite 快速检查未通过，请先保留现场。");

@@ -19,7 +19,7 @@ function eligible(focus: FocusRevision) {
 // a free question after it is paused, resolved, dismissed or revoked.
 export function current(view: ResearchView) {
   if (view.runs.some(r => r.savedAt > view.now) || view.focuses.some(f => f.savedAt > view.now) ||
-      view.rows.some(row => row.learnedAt > view.now) || view.rows[0]?.sequence !== view.position.sequence) {
+      view.rows.some(row => row.learnedAt > view.now)) {
     throw new Error("本地时钟回退或经历不完整，暂不读取思考进度。");
   }
   const rows = new Map<string, RecordInfo>();
@@ -31,6 +31,12 @@ export function current(view: ResearchView) {
   const revoked = new Set<string>();
   const managed = new Set<string>();
   const active = new Set<string>();
+  for (const ref of rows.keys()) {
+    if (view.retiredOrigin?.(ref)) {
+      managed.add(ref);
+      revoked.add(ref);
+    }
+  }
   for (const focus of focuses.values()) {
     managed.add(focus.origin.ref);
     if (focus.action === "revoke") revoked.add(focus.origin.ref);
@@ -132,7 +138,7 @@ export function plan(view: ResearchView, scope: string, snapshot: ReturnType<typ
     // proving zero invocations permits a fresh grant under a new run id.
     const last = view.runs.findLast(r => r.status === "reserved" &&
       receipts.get(r.id)?.usage.calls !== 0 && sameTopic(r, selected));
-    if (last?.fingerprint !== fingerprint) return selected;
+    if (last?.fingerprint !== fingerprint && !view.attempted?.(fingerprint)) return selected;
   }
   return null;
 }

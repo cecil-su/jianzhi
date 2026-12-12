@@ -60,3 +60,22 @@ export function revisionSchema(from: number, target: RevisionTable) {
   PRAGMA user_version = ${version};
 `).join("");
 }
+
+// Snapshot files must fail ordinary open even if copied next to a config.
+export const privacySchema = `
+  CREATE TABLE protection (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+    identity TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK(mode IN ('live','snapshot')),
+    seal TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE exclusions (
+    route TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    token TEXT NOT NULL,
+    PRIMARY KEY(route,kind,token)
+  ) STRICT;
+  CREATE TABLE backups (digest TEXT PRIMARY KEY) STRICT;
+  INSERT INTO schema_migrations VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+  PRAGMA user_version = 7;
+`;

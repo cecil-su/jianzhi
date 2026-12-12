@@ -4,6 +4,9 @@ import type { Batch, FocusRevision, ReadView, Revision, RevisionLog, Route, Stor
 import { z } from "zod";
 import { initialize, status, withMemory } from "./database.js";
 import { revisionSchema, type RevisionTable, revisionTables } from "./schema.js";
+import { authorize, type Restrictions } from "./policy.js";
+import { erase } from "./erase.js";
+import { snapshots } from "./snapshots.js";
 import { pairs } from "./search.js";
 
 const metadata = z.object({
@@ -21,7 +24,7 @@ function find(db: DatabaseSync, { source, scope }: Route) {
   };
 }
 
-function insertBatch(db: DatabaseSync, route: Route, offset: number, batch: Batch) {
+function insertBatch(db: DatabaseSync, route: Route, offset: number, batch: Batch, policy: Restrictions) {
   const { instance, revision, digest: fingerprint, events: pending } = batch;
   const learnedAt = new Date().toISOString();
   const sequence = offset + pending.length;
@@ -43,7 +46,15 @@ function insertBatch(db: DatabaseSync, route: Route, offset: number, batch: Batc
     if (e.availableAt && e.availableAt > visibleAt) visibleAt = e.availableAt;
     insert.run(streamId, ++offset, e.key, e.occurredAt, visibleAt, learnedAt);
     for (const item of e.entries) {
-      const row = record.run(streamId, offset, item.ref, item.kind, item.body, JSON.stringify(item.related));
+      const excluded = policy.has("ref", item.ref);
+      const links = item.related.filter(ref => !policy.has("ref", ref));
+      if (route.source === "local" && (excluded || links.length !== item.related.length)) {
+        throw new Error("不能重新写入已遗忘的引用或关联。");
+      }
+      // Preserve the digest of the incoming snapshot while skipping excluded
+      // entries. Unrelated entries in the same event still advance normally.
+      if (excluded) continue;
+      const row = record.run(streamId, offset, item.ref, item.kind, item.body, JSON.stringify(links));
       const terms = pairs(item.body).join(" ");
       if (terms) index.run(row.lastInsertRowid, terms);
       addedRecords++;
@@ -53,6 +64,7 @@ function insertBatch(db: DatabaseSync, route: Route, offset: number, batch: Batc
 }
 
 function snapshot(db: DatabaseSync, route: Route, asOf: string | null) {
+  const policy = authorize(db, route);
   const stream = db.prepare("SELECT id,instance FROM streams WHERE source=? AND scope=?").get(route.source, route.scope);
   if (!stream) throw new Error("该来源和范围尚无经历。");
   const streamId = Number(stream.id);
@@ -79,14 +91,14 @@ function snapshot(db: DatabaseSync, route: Route, asOf: string | null) {
         .all(terms, streamId, asOf, asOf).map(row => Number(row.id))) : null;
     },
   };
-  return { streamId, view };
+  return { streamId, view, policy };
 }
 
 // The table is selected by the built-in service, never from user input.
 function revisionLog<R extends { id: string; version: number; savedAt: string }>(
     db: DatabaseSync, table: RevisionTable, route: Route, mode: "read" | "write") {
   const now = new Date().toISOString();
-  const { streamId, view } = snapshot(db, route, now);
+  const { streamId, view, policy } = snapshot(db, route, now);
   const position = find(db, route);
   if (!position) throw new Error("经历流不可用。");
   let schemaVersion = Number(db.prepare("PRAGMA user_version").get()?.user_version);
@@ -107,6 +119,7 @@ function revisionLog<R extends { id: string; version: number; savedAt: string }>
       if (mode !== "write" || savedAt !== now || (history.at(-1)?.savedAt ?? "") > now) {
         throw new Error("历史只读或本地时钟回退，未保存。");
       }
+      if (policy.has(table, id)) throw new Error("该历史标识已停用，请使用新的标识。");
       if (schemaVersion < revisionTables[table]) {
         db.exec(revisionSchema(schemaVersion, table));
         schemaVersion = revisionTables[table];
@@ -115,23 +128,28 @@ function revisionLog<R extends { id: string; version: number; savedAt: string }>
         .run(streamId, id, version, now, JSON.stringify(content));
     },
   };
-  return { log, load };
+  return { log, load, policy, streamId };
 }
 
 const storage: Storage = {
+  privacy: { ...erase, ...snapshots },
   initialize,
   status,
   cursor(home, route) {
     if (status(home).schemaVersion === 1) return null;
-    return withMemory(home, false, db => find(db, route));
+    return withMemory(home, false, db => {
+      authorize(db, route);
+      return find(db, route);
+    });
   },
   append(home, route, plan) {
     return withMemory(home, true, db => {
+      const policy = authorize(db, route);
       const current = find(db, route);
       const exists = db.prepare(`SELECT 1 FROM records r JOIN streams s ON s.id=r.stream_id
         WHERE s.source=? AND s.scope=? AND r.ref=? LIMIT 1`);
       const batch = plan({ current, has: ref => !!exists.get(route.source, route.scope, ref) });
-      return insertBatch(db, route, current?.sequence ?? 0, batch);
+      return insertBatch(db, route, current?.sequence ?? 0, batch, policy);
     });
   },
   read(home, route, asOf, select) {
@@ -148,8 +166,20 @@ const storage: Storage = {
   research(home, route, mode, action) {
     return withMemory(home, mode === "write", db => {
       // Keep permission state, evidence, and run reservations on one SQLite snapshot.
-      const { log: { history: runs, ...view }, load } = revisionLog<ThinkRun>(db, "think_runs", route, mode);
-      return action({ ...view, runs, focuses: load<FocusRevision>("focus_revisions") });
+      const { log: { history: runs, ...view }, load, policy, streamId } =
+        revisionLog<ThinkRun>(db, "think_runs", route, mode);
+      // A forgotten last record leaves its event in place. Check event time,
+      // not the last surviving body, to detect a clock rollback.
+      const head = db.prepare("SELECT visible_at,learned_at FROM events WHERE stream_id=? AND sequence=?")
+        .get(streamId, view.position.sequence);
+      if (!head || String(head.visible_at) > view.now || String(head.learned_at) > view.now) {
+        throw new Error("本地时钟回退或经历不完整，暂不读取思考进度。");
+      }
+      return action({
+        ...view, runs, focuses: load<FocusRevision>("focus_revisions"),
+        retiredOrigin: ref => policy.has("origin", ref),
+        attempted: fingerprint => policy.has("attempt", fingerprint),
+      });
     });
   },
 };

@@ -62,6 +62,10 @@ export type ThinkRun = ThinkRequest & {
 export interface ResearchView extends ReadView {
   now: string;
   position: Position;
+  // A removed focus can still rule out automatic discovery. Neither
+  // exclusion needs to expose the retired content to consumers.
+  retiredOrigin?(ref: string): boolean;
+  attempted?(fingerprint: string): boolean;
   focuses: FocusRevision[];
   runs: ThinkRun[];
   append(run: ThinkRun): void;
