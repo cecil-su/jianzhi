@@ -1,7 +1,8 @@
 import { stripVTControlCharacters } from "node:util";
-import { dataHome, generate, type Runtime } from "@jianzhi/kernel";
+import { ask, dataHome, type Runtime, syncSource } from "@jianzhi/kernel";
 import { destination, type Health } from "@jianzhi/protocol";
 import { Command, CommanderError } from "commander";
+import { addPluginCommands } from "./plugins.js";
 
 export async function runCli(runtime: Runtime, version: string, argv: string[],
                              output: Pick<Console, "log" | "error"> = console): Promise<number> {
@@ -31,6 +32,14 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
     ].join("\n"));
   }
 
+  function external(command: Command) {
+    return command.option("--plugin <id>", "本次使用的外部插件")
+      .option("--allow <permissions>", "仅本次授权，多个权限以逗号分隔")
+      .option("--python <path>", "Python 插件使用的可信解释器绝对路径");
+  }
+
+  addPluginCommands(cli, runtime, () => runtime.require("storage").status(home()).home, show);
+
   cli.command("init").description("创建本地配置和数据库，保留已有数据").action(() => {
     const result = runtime.require("storage").initialize(home());
     report(result, result.created ? "初始化完成" : "已初始化，未修改");
@@ -40,22 +49,31 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
     report(runtime.require("storage").status(home()), "本地状态正常");
   });
 
-  cli.command("doctor").description("检查存储状态，可选模型探测")
+  external(cli.command("doctor").description("检查存储状态，可选模型探测"))
     .option("--probe", "发送一次固定测试消息，可能消耗额度")
     .option("--adapter <path>", "可信模型程序的绝对路径")
-    .action(({ probe, adapter }) => {
+    .action(async options => {
       const result = runtime.require("storage").status(home(), { check: true });
-      if (!probe) return report(result, "本地检查通过");
-      const response = generate(adapter, result.model, "Reply with exactly JIANZHI_OK");
+      if (!options.probe) return report(result, "本地检查通过");
+      const response = await ask(runtime, result.home, result.model, "Reply with exactly JIANZHI_OK", options);
       if (response.text !== "JIANZHI_OK") throw new Error("模型探测回复不符合预期。");
       report(result, "检查通过", { tokens: response.tokens });
     });
 
-  cli.command("ask <message>").description("仅向指定模型程序发送本条消息，不附加或保存记忆")
+  external(cli.command("ask <message>").description("仅发送本条消息，不附加或保存记忆"))
     .option("--adapter <path>", "可信模型程序的绝对路径")
-    .action((message, { adapter }) => {
-      const reply = generate(adapter, runtime.require("storage").status(home()).model, message);
+    .action(async (message, options) => {
+      const state = runtime.require("storage").status(home());
+      const reply = await ask(runtime, state.home, state.model, message, options);
       show(reply, reply.text);
+    });
+
+  external(cli.command("sync").description("显式调用来源插件并导入经历"))
+    .option("--scope <name>", "指定单个范围")
+    .option("--input <path>", "仅交给该插件的参数 JSON 文件")
+    .action(async options => {
+      const result = await syncSource(runtime, runtime.require("storage").status(home()).home, options);
+      show(result, `${result.source}/${result.scope} · 新增 ${result.addedEvents} 个事件、${result.addedRecords} 条记录`);
     });
 
   cli.command("remember <text>").description("记录原生经历；相同引用追加修订")

@@ -2,8 +2,9 @@ import type { Memory, Retrieval, Storage } from "@jianzhi/protocol";
 import { type Component, Context } from "cordis";
 
 export { defineComponent } from "cordis";
+export { ask, syncSource } from "./bridge.js";
 export { dataHome, initialConfig, loadConfig } from "./config.js";
-export { generate } from "./model.js";
+export { checkPlugin, inspectPlugin, installPlugin, listPlugins, setEnabled, uninstallPlugin } from "./plugins.js";
 
 type Services = { storage: Storage; memory: Memory; retrieval: Retrieval };
 declare module "cordis" {
@@ -14,6 +15,8 @@ export type Builtin = Component.Object<void>;
 
 export interface Runtime {
   require<K extends keyof Services>(key: K): Services[K];
+  readonly signal: AbortSignal;
+  available(capability: string): boolean;
   readonly failed: readonly string[];
   dispose(): Promise<void>;
 }
@@ -23,7 +26,7 @@ export interface Runtime {
 export async function startRuntime(components: readonly Builtin[]): Promise<Runtime> {
   const ctx = new Context();
   const failed: string[] = [];
-  let disposed = false;
+  const lifetime = new AbortController();
   try {
     for (const component of components) {
       const handle = ctx.use(component);
@@ -36,15 +39,27 @@ export async function startRuntime(components: readonly Builtin[]): Promise<Runt
     }
     return {
       failed,
+      signal: lifetime.signal,
+      available(capability) {
+        if (lifetime.signal.aborted) return false;
+        switch (capability) {
+          case "storage.status": return !!ctx.get("storage");
+          case "memory.cursor":
+          case "memory.ingest":
+          case "memory.remember": return !!ctx.get("memory");
+          case "retrieval.recall": return !!ctx.get("retrieval");
+          default: return false;
+        }
+      },
       require<K extends keyof Services>(key: K): Services[K] {
-        if (disposed) throw new Error("运行时已停止。");
+        if (lifetime.signal.aborted) throw new Error("运行时已停止。");
         const capability = ctx.get(key);
         if (!capability) throw new Error(`能力 ${key} 不可用，请检查插件及其依赖。`);
         return capability;
       },
       async dispose() {
-        if (disposed) return;
-        disposed = true;
+        if (lifetime.signal.aborted) return;
+        lifetime.abort();
         await ctx.fiber.dispose();
       },
     };

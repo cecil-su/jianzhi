@@ -1,0 +1,12 @@
+{
+  "protocolVersion": 1,
+  "id": "pi",
+  "name": "Pi Model",
+  "version": "0.1.0-dev.0",
+  "runtime": "node",
+  "entry": "index.mjs",
+  "files": ["model.mjs", "package.json", "package-lock.json"],
+  "provides": ["model.generate"],
+  "requires": [],
+  "permissions": ["model.invoke", "credentials", "network"]
+}

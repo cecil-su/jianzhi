@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import { z } from "zod";
 import type { Config } from "./config.js";
 
-const reply = z.strictObject({
+export const reply = z.strictObject({
   version: z.literal(1), text: z.string().trim().min(1).max(65536),
   tokens: z.int().nonnegative().optional(),
 });

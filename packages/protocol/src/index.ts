@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export { type Capability, capabilitySchema, type Manifest, manifestSchema, pluginId } from "./plugin.js";
+
 export const name = z.string().regex(/^[\p{L}\p{N}][\p{L}\p{N}._:/-]{0,159}$/u);
 export const sensitive = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:Bearer\s+[\w.-]{8,}|gh[pousr]_[\w]{20,}|sk-[\w-]{16,})|(?:密码|password|api[_-]?key|access[_-]?token|cookie|authorization)\s*["']?\s*[:=]\s*\S/i;
 export type Route = { source: string; scope: string };
@@ -29,6 +31,11 @@ export type Experience = {
   entries: Entry[];
 };
 export type Position = { instance: string; revision: number; sequence: number; digest: string };
+export function samePosition(a: Position | null, b: Position | null) {
+  return a?.instance === b?.instance && a?.revision === b?.revision &&
+    a?.sequence === b?.sequence && a?.digest === b?.digest;
+}
+
 export type Batch = Omit<Position, "sequence"> & { events: Experience[] };
 export type Receipt = Route & { revision: number; sequence: number; addedEvents: number; addedRecords: number };
 export type RecordInfo = Omit<Entry, "body"> & {
@@ -62,7 +69,7 @@ export interface Storage {
 
 export interface Memory {
   cursor(home: string, route: Route): Position | null;
-  ingest(home: string, route: Route, input: unknown): Receipt;
+  ingest(home: string, route: Route, input: unknown, expected?: Position | null): Receipt;
   remember(home: string, scope: string, body: string, ref?: string, links?: string[]): Receipt & { ref: string };
 }
 

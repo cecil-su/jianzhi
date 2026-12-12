@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { defineComponent } from "@jianzhi/kernel";
-import { destination, type Memory, name, type Route, type Storage, sensitive } from "@jianzhi/protocol";
+import { destination, type Memory, name, type Position, type Route, type Storage, samePosition, sensitive } from "@jianzhi/protocol";
 import { z } from "zod";
 
 const entry = z.strictObject({
@@ -24,18 +24,19 @@ function check(events: Event[]) {
   if (sensitive.test(JSON.stringify(events))) throw new Error("资料疑似包含凭据，请核实并脱敏。");
 }
 
-function ingest(storage: Storage, home: string, route: Route, input: unknown) {
+function ingest(storage: Storage, home: string, route: Route, input: unknown, expected?: Position | null) {
   if (route.source === "local") throw new Error("local 保留给原生记录，请显式指定外部来源。");
   const parsed = envelope.safeParse(input);
   if (!parsed.success) throw new Error("经历格式不符合版本 1 合同。");
   const { instance, revision, events } = parsed.data;
   if (sensitive.test(instance)) throw new Error("来源实例标识疑似包含凭据。");
-  const before = storage.cursor(home, route);
+  const before = expected === undefined ? storage.cursor(home, route) : expected;
   if (before && (before.instance !== instance || revision < before.revision ||
       events.length < before.sequence || digest(events.slice(0, before.sequence)) !== before.digest)) {
     throw new Error(incompatible);
   }
   if (before?.revision === revision) {
+    if (expected && !samePosition(storage.cursor(home, route), expected)) throw new Error(incompatible);
     if (events.length !== before.sequence) throw new Error(incompatible);
     return { ...route, revision, sequence: before.sequence, addedEvents: 0, addedRecords: 0 };
   }
@@ -44,8 +45,7 @@ function ingest(storage: Storage, home: string, route: Route, input: unknown) {
   const pending = events.slice(offset);
   check(pending);
   return storage.append(home, route, ({ current }) => {
-    if (current?.revision !== before?.revision || current?.digest !== before?.digest ||
-        current?.instance !== before?.instance || current?.sequence !== before?.sequence) throw new Error(incompatible);
+    if (!samePosition(current, before)) throw new Error(incompatible);
     return { instance, revision, digest: fingerprint, events: pending };
   });
 }
@@ -53,7 +53,7 @@ function ingest(storage: Storage, home: string, route: Route, input: unknown) {
 function createMemory(storage: Storage): Memory {
   return {
     cursor: (home, route) => storage.cursor(home, route),
-    ingest: (home, route, input) => ingest(storage, home, route, input),
+    ingest: (home, route, input, expected) => ingest(storage, home, route, input, expected),
     remember(home, scope, body, ref, links = []) {
       const route = destination("local", scope);
       const key = randomUUID();

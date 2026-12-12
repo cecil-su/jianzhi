@@ -25,6 +25,7 @@
     "@jianzhi/retrieval": "0.1.0-dev.0"
   },
   "devDependencies": {
+    "@jianzhi/sdk": "0.1.0-dev.0",
     "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
