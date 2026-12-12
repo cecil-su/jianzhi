@@ -107,6 +107,25 @@ test("retrieval study: paired replay of fixed groups", async () => {
       }
     }
   }
+  const attributes = reports["retrieval-attributes"], relations = reports["retrieval-relations"];
+  const unchanged = { gained: [], lost: [], wrong: [], unnecessary: [] };
+  assert.deepEqual(attributes.second, { ...unchanged, prevented: ["attr03"] });
+  assert.deepEqual(relations.second, { ...unchanged, prevented: ["rel08", "rel16"] });
+  assert.deepEqual(attributes.metrics.refined,
+    { hit: 3, missed: 5, wrong: 2, correctSilence: 3, unnecessary: 2, bytes: 333 });
+  assert.deepEqual(relations.metrics.refined,
+    { hit: 4, missed: 5, wrong: 1, correctSilence: 4, unnecessary: 1, bytes: 318 });
+  assert.ok(attributes.cases.every(row => row.refined === row.attribute && row.combined === row.direction));
+  assert.ok(relations.cases.every(row => row.refined === row.direction && row.combined === row.attribute));
+  assert.deepEqual(attributes.diagnosis, {
+    rejected: ["attr05", "attr07", "attr09", "attr16"], competition: ["attr02", "attr04", "attr13"],
+  });
+  assert.deepEqual(relations.diagnosis, {
+    rejected: ["rel05", "rel15"], competition: ["rel01", "rel04", "rel09", "rel13"],
+  });
+  const remaining = [...attributes.errors, ...relations.errors].filter(row => row.arm === "refined");
+  assert.deepEqual(remaining.map(r => r.id), ["attr06", "attr13", "attr14", "attr16", "rel03", "rel15"]);
+
   const daily = reports["retrieval-everyday"], boundaries = reports["retrieval-boundaries"];
   assert.deepEqual(daily.second.prevented, ["daily03"]);
   assert.deepEqual(boundaries.second.gained, ["bound04", "bound05"]);

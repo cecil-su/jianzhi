@@ -167,10 +167,11 @@ node dist/index.js --home "$work/restored" recall "保留记录"
 ```bash
 node scripts/shadow-demo.mjs
 node --test tests/shadow-replay.test.mjs
+node tests/retrieval-study.mjs
 ```
 
 演示使用临时库。收到“周末”时，先提交预测，只显示凭据。另一次调用核对正确原文后，才会显示字面检索选中的项目订餐记录和确认项方法选中的个人安排。脚本结束时清理自己的试验目录。
 
 接入程序需从有效会话分支独立核对用户原文，逐次允许 `local.shadow`，通过标准输入传入标明来源的片段。用 `shadow predict` 封存、`shadow score` 事后评分、`shadow show` 复核、`shadow report` 分组查看，或 `shadow forget` 移除样本。详见[入口协议](docs/07-Agent接入.md)。
 
-[独立合成对照](docs/09-实验依据与验证方案.md)暴露了自然问法下的漏召回。当前演示只验证证据选择和评估流程，尚未验证真实回答质量或用户收益。
+[中文检索专项](docs/09-实验依据与验证方案.md)用七组合成题复核自然问法、时效、场景和人物关系。`retrieval-study.mjs` 只在临时目录回放这些题，输出逐题结果。新增检查减少了部分误提示，仍有错引和遗漏。研究规则只在测试中运行，`recall`、`ask` 和 `shadow predict` 均未接入。

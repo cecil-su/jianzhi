@@ -127,6 +127,25 @@ function evaluate(shadow, batch, frozen) {
   return results;
 }
 
+// Post-hoc diagnostic only. Once all original grades are final, remove
+// distractors from failures whose target was eligible. Never mix this
+// answer-informed probe into the paired scores.
+function diagnose(batch, results) {
+  for (const [group, report] of Object.entries(results)) {
+    const rejected = [], competition = [];
+    const cases = new Map(report.cases.map(row => [row.id, row]));
+    for (const { group: key, sample, outcome } of batch) {
+      if (key !== group || typeof outcome !== "object" || report.unavailable.includes(sample.id)) continue;
+      const note = sample.notes[outcome.sequence - 1];
+      assert.equal(note.ref, outcome.ref);
+      const alone = refine(fingerprint(sample.query), [{ text: note.text, evidence: outcome }]).refined;
+      if (cases.get(sample.id).refined === "hit") assert.ok(alone);
+      else (alone ? competition : rejected).push(sample.id);
+    }
+    report.diagnosis = { rejected, competition };
+  }
+}
+
 export async function study({ development = false } = {}) {
   const batch = fixtures(development);
   const app = await startApplication();
@@ -135,7 +154,9 @@ export async function study({ development = false } = {}) {
     // Supply no labels to either selector. Immutable serialization fixes all
     // arms for every group before the first call to score().
     const frozen = JSON.stringify(batch.map(({ sample, split }) => simulate(app, root.path, sample, split)));
-    return evaluate(app.require("shadow"), batch, frozen);
+    const results = evaluate(app.require("shadow"), batch, frozen);
+    diagnose(batch, results);
+    return results;
   } finally {
     await app.dispose();
   }
@@ -148,6 +169,7 @@ if (import.meta.main) {
     console.table(result.cases);
     console.log("combined vs candidate", result.changes);
     console.log("refined vs combined", result.second);
+    console.log("post-hoc, eligible target alone", result.diagnosis);
     if (result.errors.length) console.table(result.errors);
   }
 }
