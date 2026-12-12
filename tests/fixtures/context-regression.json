@@ -1,0 +1,61 @@
+[
+  {
+    "id": "direct",
+    "question": "天文课从几点开始？",
+    "term": "天文课",
+    "notes": [
+      {"ref": "lesson", "text": "天文课晚上七点开讲。", "links": []},
+      {"ref": "history", "text": "历史课下午两点开讲。", "links": []}
+    ],
+    "needed": ["lesson"],
+    "irrelevant": ["history"]
+  },
+  {
+    "id": "replacement",
+    "question": "陶艺课最终安排在哪间教室？",
+    "term": "陶艺课",
+    "notes": [
+      {"ref": "studio", "text": "陶艺课暂定三号教室。", "links": []},
+      {"ref": "studio", "text": "地点改为五号教室，已经确认。", "links": []}
+    ],
+    "needed": ["studio"],
+    "irrelevant": []
+  },
+  {
+    "id": "chain",
+    "question": "社区放映会的入场时间和雨天备用场地是什么？",
+    "term": "社区放映会",
+    "notes": [
+      {"ref": "doors", "text": "社区放映会定于六点半入场。", "links": []},
+      {"ref": "place", "text": "常规场地定在广场。", "links": ["doors"]},
+      {"ref": "backup", "text": "下雨就改到活动室。", "links": ["place"]},
+      {"ref": "market", "text": "市集下雨就延期。", "links": []}
+    ],
+    "needed": ["doors", "backup"],
+    "irrelevant": ["market"]
+  },
+  {
+    "id": "unanswered",
+    "question": "春季书展的门票多少钱？",
+    "term": "书展",
+    "notes": [
+      {"ref": "spring", "text": "春季书展将在河边举办。", "links": []},
+      {"ref": "fall", "text": "秋季书展门票十元。", "links": []}
+    ],
+    "needed": [],
+    "irrelevant": ["fall"]
+  },
+  {
+    "id": "disconnected",
+    "question": "银杏步道的南门修好了吗？",
+    "term": "银杏步道",
+    "notes": [
+      {"ref": "path", "text": "银杏步道的南门需要整修。", "links": []},
+      {"ref": "gate", "text": "附近的植物园北门也在施工。", "links": ["path"]},
+      {"ref": "gate", "text": "植物园北门已经开放。", "links": []},
+      {"ref": "done", "text": "南门维修已通过验收，地点为步道（银杏）。", "links": []}
+    ],
+    "needed": ["done"],
+    "irrelevant": ["gate"]
+  }
+]

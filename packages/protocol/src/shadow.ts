@@ -1,4 +1,4 @@
-import type { Citation, Revision, RevisionLog } from "./index.js";
+import type { Citation, Revision, RevisionLog, TurnBinding } from "./index.js";
 
 export type Split = "regression" | "independent";
 export type ShadowChoice = {
@@ -34,16 +34,11 @@ export interface ShadowView extends RevisionLog<ShadowRevision> {
 }
 
 // Supplied independently by the host, never by an agent message or a note.
-export type ShadowGrant = {
+export type ShadowGrant = TurnBinding & {
   id: string;
   scope: string;
   split: Split;
   allow: "local.shadow";
-  agent: string;
-  session: string;
-  branch: string;
-  turn: string;
-  userHash: string;
 };
 
 export type ShadowReceipt = { ignored: true } | { id: string; split: Split; seal: string; savedAt: string };

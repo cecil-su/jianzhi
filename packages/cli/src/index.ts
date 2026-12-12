@@ -1,3 +1,4 @@
+import { addContextCommand } from "./context.js";
 import { addShadowCommands } from "./shadow.js";
 import { addPrivacyCommands } from "./privacy.js";
 import { addThinkingCommands } from "./thinking.js";
@@ -43,6 +44,7 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
       .option("--python <path>", "Python 插件使用的可信解释器绝对路径");
   }
 
+  addContextCommand(cli, runtime, home, show, readBatch);
   addShadowCommands(cli, runtime, home, show, readBatch);
   addPrivacyCommands(cli, runtime, home, show);
   addThinkingCommands(cli, runtime, home, show);

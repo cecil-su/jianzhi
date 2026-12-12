@@ -1,6 +1,7 @@
 import type { Focus, Memory, Mind, Retrieval, Shadow, Storage, Thinking } from "@jianzhi/protocol";
 import { type Component, Context } from "cordis";
 
+export { canonical, turnFields, userText } from "./turn.js";
 export { defineComponent } from "cordis";
 export { ask, syncSource } from "./bridge.js";
 export { dataHome, initialConfig, loadConfig } from "./config.js";
@@ -47,6 +48,8 @@ export async function startRuntime(components: readonly Builtin[]): Promise<Runt
           case "memory.cursor":
           case "memory.ingest":
           case "memory.remember": return !!ctx.get("memory");
+          case "retrieval.context":
+          case "retrieval.assess": return !!ctx.get("retrieval") && !!ctx.get("storage")?.journal;
           case "retrieval.recall": return !!ctx.get("retrieval");
           case "mind.check": return !!ctx.get("mind");
           case "shadow.predict": return !!ctx.get("shadow");

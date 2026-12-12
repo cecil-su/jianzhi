@@ -98,12 +98,12 @@ function snapshot(db: DatabaseSync, route: Route, asOf: string | null) {
 
 // The table is selected by the built-in service, never from user input.
 function revisionLog<R extends { id: string; version: number; savedAt: string }>(
-    db: DatabaseSync, table: RevisionTable, route: Route, mode: "read" | "write") {
+    db: DatabaseSync, table: RevisionTable, route: Route, mode: "read" | "write" | "current") {
   const now = new Date().toISOString();
   const { streamId, view, policy } = snapshot(db, route, now);
   const position = find(db, route);
   if (!position) throw new Error("经历流不可用。");
-  if (table === "think_runs" || table === "shadow_revisions") {
+  if (mode === "current" || table === "think_runs" || table === "shadow_revisions") {
     // A forgotten last record leaves its event in place. Check event time,
     // not the last surviving body, to detect a clock rollback.
     const head = db.prepare("SELECT visible_at,learned_at FROM events WHERE stream_id=? AND sequence=?")

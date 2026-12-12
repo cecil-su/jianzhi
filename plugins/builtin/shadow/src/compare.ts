@@ -1,6 +1,6 @@
 import type { Citation, RecordInfo, ShadowChoice, ShadowMetric, ShadowReport, ShadowRevision,
   ShadowView, Split } from "@jianzhi/protocol";
-import { canonical } from "./entry.js";
+import { canonical } from "@jianzhi/kernel";
 
 function cite(scope: string, view: ShadowView, row: RecordInfo): Citation {
   const { ref, sequence, eventKey } = row;

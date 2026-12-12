@@ -1,3 +1,4 @@
+import type { Assessment, AssessmentGrant, AssessmentPolicy, Assessor, ContextGrant, ContextResult } from "./context.js";
 import type { ShadowView } from "./shadow.js";
 import type { ResearchView } from "./thinking.js";
 import type { FocusRevision } from "./focus.js";
@@ -69,7 +70,8 @@ export interface Storage {
   shadow?<T>(home: string, route: Route, mode: "read" | "write", action: (view: ShadowView) => T): T;
   research?<T>(home: string, route: Route, mode: "read" | "write", action: (view: ResearchView) => T): T;
   focusLog?<T>(home: string, route: Route, mode: "read" | "write", action: (view: RevisionLog<FocusRevision>) => T): T;
-  journal?<T>(home: string, route: Route, mode: "read" | "write", action: (view: Journal) => T): T;
+  // "current" is read-only and must reject a stream head hidden by clock rollback.
+  journal?<T>(home: string, route: Route, mode: "read" | "write" | "current", action: (view: Journal) => T): T;
   initialize(home: string): Health & { created: boolean };
   status(home: string, options?: { check?: boolean }): Health;
   cursor(home: string, route: Route): Position | null;
@@ -90,7 +92,13 @@ export type RecallResult = Route & {
   records: Array<Omit<RecordInfo, "id"> & { reason: Reason; body: string; replacedBySequence: number | null }>;
 };
 
+export type { Assessment, AssessmentGrant, AssessmentPolicy, Assessor, ContextGrant, ContextResult,
+  EvidencePacket, EvidenceRecord, TurnBinding } from "./context.js";
+
 export interface Retrieval {
+  context(home: string, grant: ContextGrant, envelope: unknown): ContextResult;
+  assess(home: string, grant: AssessmentGrant, envelope: unknown,
+    provider: Assessor, policy: AssessmentPolicy): Promise<Assessment>;
   recall(home: string, route: Route, query: string, at?: string, isRef?: boolean): RecallResult;
 }
 

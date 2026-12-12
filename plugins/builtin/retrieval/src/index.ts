@@ -1,34 +1,21 @@
 import { defineComponent } from "@jianzhi/kernel";
-import { normalize, type Reason, type RecordInfo, type Retrieval, type Storage } from "@jianzhi/protocol";
+import type { Reason, RecordInfo, Retrieval, Storage } from "@jianzhi/protocol";
 import { z } from "zod";
+import { maxResults, neighbours, select } from "./select.js";
+import { context } from "./context.js";
+import { assessment } from "./assessment.js";
 
 const instant = z.iso.datetime({ offset: true });
-const maxResults = 20;
 
 function createRecall(storage: Storage): Retrieval["recall"] {
   return (home, route, query, at, isRef = false) => {
-    const needle = normalize(query.trim());
-    if (!needle || needle.length > 256) throw new Error("检索内容需要 1–256 个字符。");
     if (at !== undefined && (!instant.safeParse(at).success || !Number.isFinite(Date.parse(at)))) {
       throw new Error("--at 需要包含时区的 ISO 8601 时间。");
     }
     const asOf = at === undefined ? null : new Date(at).toISOString();
     return storage.read(home, route, asOf, view => {
-      const rows = view.rows;
-      const latest = new Map<string, RecordInfo>();
-      for (const row of rows) if (!latest.has(row.ref)) latest.set(row.ref, row);
-
-      const candidates = isRef ? null : view.candidates(needle);
-      const read = (row: RecordInfo) => view.body(row.id);
+      const { latest, direct } = select(view, query, isRef);
       const selected = new Map<RecordInfo, Reason>();
-      const direct = new Map<string, RecordInfo>();
-      for (const row of rows) {
-        if (row.kind === "removed" || direct.has(row.ref)) continue;
-        if (isRef ? row.ref === query.trim() :
-            ((!candidates || candidates.has(row.id)) && normalize(read(row)).includes(needle))) {
-          direct.set(row.ref, row);
-        }
-      }
       // Present a matching historical revision together with the current
       // version or tombstone. Never let a result cap hide its replacement.
       let truncated = false;
@@ -52,13 +39,8 @@ function createRecall(storage: Storage): Retrieval["recall"] {
         // A superseded relationship cannot justify a new link today.
         for (let hop = 0; hop < 2; hop++) {
           const active = [...selected.keys()].filter(r => r.kind !== "removed" && latest.get(r.ref) === r);
-          const refs = new Set(active.map(r => r.ref));
-          const related = new Set(active.flatMap(r => r.related));
           const size = selected.size;
-          for (const row of latest.values()) {
-            if (row.kind === "removed") continue;
-            if (related.has(row.ref) || row.related.some(ref => refs.has(ref))) include(row, "linked");
-          }
+          for (const row of neighbours(latest, active)) include(row, "linked");
           if (selected.size === size) break;
         }
       }
@@ -66,7 +48,7 @@ function createRecall(storage: Storage): Retrieval["recall"] {
         const { id: _localId, ...info } = row;
         const next = latest.get(row.ref);
         return {
-          ...info, reason, body: read(row),
+          ...info, reason, body: view.body(row.id),
           replacedBySequence: next && next !== row ? next.sequence : null,
         };
       });
@@ -79,7 +61,13 @@ export const retrieval = defineComponent({
   name: "retrieval",
   inject: ["storage"],
   apply(ctx) {
-    const service: Retrieval = { recall: createRecall(ctx.storage) };
+    const lifetime = new AbortController();
+    ctx.effect(() => () => lifetime.abort());
+    const service: Retrieval = {
+      recall: createRecall(ctx.storage),
+      context: context(ctx.storage, lifetime.signal),
+      assess: assessment(ctx.storage, lifetime.signal),
+    };
     ctx.provide("retrieval", service);
   },
 });
