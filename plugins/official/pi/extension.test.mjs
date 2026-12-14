@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fauxAssistantMessage as reply, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage as reply, fauxProvider, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager }
   from "@earendil-works/pi-coding-agent";
 import { startApplication } from "../../../dist/app.js";
@@ -22,7 +23,7 @@ function fresh() {
   return home;
 }
 
-async function open(t, home, scope = route.scope, options = {}, access = "collaborate") {
+async function open(t, home, scope = route.scope, options = {}, access = "collaborate", flags = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "jianzhi-test-"));
   const agentDir = join(cwd, "agent");
   const faux = fauxProvider({ tokensPerSecond: 100000, models: [{ id: "first" }, { id: "other" }] });
@@ -56,6 +57,7 @@ async function open(t, home, scope = route.scope, options = {}, access = "collab
   runner.setFlagValue("jianzhi-access", access);
   runner.setFlagValue("jianzhi-scope", scope);
   runner.setFlagValue("jianzhi-model", model.provider + "/" + model.id);
+  for (const [key, value] of Object.entries(flags)) runner.setFlagValue("jianzhi-" + key, value);
   await session.bindExtensions({ onError: e => errors.push(e) });
   const requests = [];
   async function prompt(input, responses = [reply("ok")], options) {
@@ -74,6 +76,118 @@ function background(messages) {
     ? m.content : m.content.map(c => c.text).join("")).find(s => s.includes("渐知历史资料"));
   return text && JSON.parse(text.slice(text.indexOf('{"version":1')));
 }
+
+const dialogue = { record: "dialogue" };
+const sampleTool = (name, text) => ({
+  name, label: name, description: "测试结果", parameters: Type.Object({ note: Type.String() }),
+  async execute() {
+    if (!text) throw new Error("工具失败细节");
+    return { content: [fauxText(text)], details: { private: "内部详情" } };
+  },
+});
+const invoke = name => fauxToolCall(name, { note: "调用参数" });
+
+test("opt-in dialogue captures only the final answer and explicitly named successful results", async t => {
+  const home = fresh();
+  const customTools = [sampleTool("batch", "实测271毫秒"), sampleTool("other", "未授权结果"),
+    sampleTool("failed"), sampleTool("large", "长".repeat(1400)), sampleTool("secret", "password=synthetic-secret")];
+  const a = await open(t, home, route.scope, { customTools }, "collaborate",
+    { ...dialogue, tools: "batch,failed,large,secret" });
+  await a.prompt("核对候选", [
+    reply([fauxText("正在检查"), ...customTools.map(tool => invoke(tool.name))], { stopReason: "toolUse" }),
+    reply([fauxThinking("非公开推理"), fauxText("建议晴川"), fauxText("尚未批准")]),
+  ]);
+  const { records } = packet(home);
+  assert.deepEqual(records.map(r => [r.kind, r.body]), [
+    ["interactive", "核对候选"], ["tool:batch", "实测271毫秒"], ["assistant", "建议晴川\n尚未批准"],
+  ]);
+  const [user, tool, answer] = records;
+  assert.deepEqual(tool.related, [user.ref]);
+  assert.deepEqual(answer.related, [user.ref, tool.ref]);
+  assert.equal(tool.sequence, answer.sequence);
+  assert.equal(position(home).sequence, 2);
+  const returned = app.require("retrieval").recall(home, route, "核对候选");
+  assert.deepEqual(new Set(returned.records.map(r => r.ref)), new Set(records.map(r => r.ref)));
+  const b = await open(t, home, route.scope, {}, "read");
+  await b.prompt("继续");
+  assert.deepEqual(background(b.requests[0]).records, records);
+  assert.doesNotMatch(JSON.stringify(b.requests), /调用参数|内部详情|正在检查|非公开推理|未授权结果|工具失败细节|synthetic-secret/);
+  assert.equal(position(home).sequence, 2);
+});
+
+test("dialogue respects capture-only and untrusted input, and never records partial replies", async t => {
+  const home = fresh();
+  const a = await open(t, home, route.scope, { customTools: [sampleTool("batch", "工具正文")] }, "capture", dialogue);
+  await a.prompt("普通提问", [reply(invoke("batch")), reply("最终答复")]);
+  await a.prompt("外部调用", [reply("不应记录")], { source: "rpc" });
+  await a.prompt("超限", [reply("长".repeat(5500))]);
+  await a.prompt("含凭据", [reply("ＡＰＩ＿ＫＥＹ＝synthetic-secret")]);
+  await a.prompt("截断", [reply("未完成", { stopReason: "length" })]);
+  let aborted;
+  await a.prompt("中断", [() => { aborted = a.session.abort(); return reply("不完整"); }]);
+  await aborted;
+  assert.equal(a.requests.some(messages => background(messages)), false);
+  assert.deepEqual(packet(home).records.map(r => r.body), ["普通提问", "最终答复", "超限", "含凭据", "截断", "中断"]);
+});
+
+test("contribution uses the delivered basis; editing an input retires the entire captured exchange", async t => {
+  const home = fresh();
+  const a = await open(t, home, route.scope, { customTools: [sampleTool("batch", "旧测量")] }, "collaborate",
+    { ...dialogue, tools: "batch" });
+  let basis;
+  await a.prompt("旧输入", [({ messages }) => {
+    basis = background(messages).basis;
+    return reply(invoke("batch"));
+  }, () => call("contribute", { basis, summary: "旧理解" }), reply("旧答案")]);
+  const before = packet(home);
+  assert.equal(before.previous.summary, "旧理解");
+  assert.deepEqual(before.records.map(r => r.body), ["旧测量", "旧答案"]);
+  const user = a.manager.getEntries().find(e => e.message?.role === "user");
+  a.manager.appendContextEdit(user.id, { content: "替代内容" });
+  await a.prompt("不再记录");
+  const after = packet(home);
+  assert.equal(after.state, "invalidated");
+  assert.deepEqual(after.records.map(r => r.kind), ["removed", "removed", "removed"]);
+  assert.doesNotMatch(JSON.stringify(after), /旧输入|旧测量|旧理解|旧答案|替代内容/);
+});
+
+test("queued follow-ups keep their own replies; editing a result invalidates only its dependent answer", async t => {
+  const home = fresh();
+  const a = await open(t, home, route.scope, { customTools: [sampleTool("batch", "证据一")] }, "capture",
+    { ...dialogue, tools: "batch" });
+  await a.prompt("问题一", [reply(invoke("batch")), async () => {
+    await a.session.followUp("问题二");
+    return reply("回答一");
+  }, reply("回答二")]);
+  const records = packet(home).records;
+  const get = body => records.find(r => r.body === body);
+  assert.equal(records.length, 5);
+  assert.deepEqual(get("回答一").related, [get("问题一").ref, get("证据一").ref]);
+  assert.deepEqual(get("回答二").related, [get("问题二").ref]);
+  const result = a.manager.getEntries().find(e => e.message?.role === "toolResult");
+  a.manager.appendContextEdit(result.id, null);
+  await a.prompt("不再记录");
+  const visible = packet(home).records.filter(r => r.kind !== "removed");
+  assert.deepEqual(visible.map(r => r.body), ["问题一", "问题二", "回答二"]);
+});
+
+test("invalid or conflicting recording flags fail closed; a paused session cannot store its late reply", async t => {
+  const home = fresh();
+  for (const [access, flags] of [["read", dialogue], ["capture", { tools: "batch" }],
+    ["collaborate", { ...dialogue, tools: "*" }], ["collaborate", { ...dialogue, tools: "jianzhi_resume" }]]) {
+    const a = await open(t, home, route.scope, {}, access, flags);
+    await a.prompt("未绑定");
+  }
+  assert.equal(position(home), null);
+  const a = await open(t, home, route.scope, {}, "collaborate", dialogue);
+  await a.prompt("仅此输入", [() => {
+    const privacy = app.require("storage").privacy;
+    privacy.change(home, route, "pause");
+    privacy.change(home, route, "unpause");
+    return reply("迟到的回答");
+  }]);
+  assert.deepEqual(packet(home).records.map(r => r.body), ["仅此输入"]);
+});
 
 test("two real Pi sessions share a contribution and later correction without persisting automatic context", async t => {
   const home = fresh();
@@ -106,6 +220,86 @@ test("two real Pi sessions share a contribution and later correction without per
   }, reply("已更新")]);
   assert.equal(packet(home).previous.summary, "改为周三");
   assert.equal(packet(home).previous.session, b.manager.getSessionId());
+});
+
+const ordinary = () => reply(invoke("ordinary"));
+const queryResult = (messages, name) => messages.findLast(m =>
+  m.role === "toolResult" && m.toolName === "jianzhi_" + name);
+const resultText = (messages, name) => queryResult(messages, name).content[0].text;
+
+test("fresh Pi sessions keep automatic and explicit evidence through ordinary tools, only until the next input", async t => {
+  const home = fresh();
+  const a = await open(t, home, route.scope, {}, "collaborate", dialogue);
+  await a.prompt("独立资料甲", [reply("公开回答乙")]);
+  const ref = packet(home).records[0].ref;
+  for (const access of ["collaborate", "read"]) {
+    const b = await open(t, home, route.scope, { customTools: [sampleTool("ordinary", "普通结果")] },
+      access, access === "read" ? {} : dialogue);
+    await b.prompt("接着讨论", [ordinary(), ordinary(), call("resume"),
+      call("recall", { query: "独立资料" }), call("inspect", { ref }),
+      ...Array.from({ length: 12 }, ordinary), reply("本轮结束")]);
+    assert.equal(b.requests.length, 18);
+    for (const [i, messages] of b.requests.entries()) {
+      if (i < 3) assert.match(JSON.stringify(background(messages)), /公开回答乙/);
+      else {
+        assert.equal(background(messages), undefined);
+        assert.match(resultText(messages, "resume"), /公开回答乙/);
+      }
+      if (i >= 4) assert.match(resultText(messages, "recall"), /独立资料甲/);
+      if (i >= 5) assert.match(resultText(messages, "inspect"), /独立资料甲/);
+    }
+    assert.doesNotMatch(JSON.stringify(b.manager.getEntries()), /独立资料甲|公开回答乙|渐知历史资料/);
+    await b.prompt("下一轮");
+    assert.equal(resultText(b.requests.at(-1), "inspect"), '{"temporary":true}');
+  }
+  assert.deepEqual(packet(home).records.map(r => r.body),
+    ["独立资料甲", "公开回答乙", "接着讨论", "本轮结束", "下一轮", "ok"]);
+});
+
+test("recheck revisions, empty results and revoked access before every delivery", async t => {
+  const home = fresh();
+  const ref = "seed:1";
+  function change(key, body) {
+    app.require("memory").capture(home, route, "pi-live-v1", {
+      key, occurredAt: new Date().toISOString(),
+      entries: [{ ref, kind: body ? "interactive" : "removed", body, related: [] }],
+    });
+  }
+  change("seed:1", "修订前甲");
+  const b = await open(t, home, route.scope, { customTools: [sampleTool("ordinary", "普通结果")] }, "read");
+  await b.prompt("核实", [call("recall", { query: "没有命中" }), call("inspect", { ref }),
+    () => { change("seed:2", "修订后乙"); return ordinary(); },
+    () => { change("seed:3", ""); return ordinary(); },
+    () => { app.require("storage").privacy.change(home, route, "pause"); return ordinary(); },
+    () => { app.require("storage").privacy.change(home, route, "unpause"); return ordinary(); },
+    reply("结束")]);
+  assert.match(resultText(b.requests[2], "inspect"), /修订前甲/);
+  assert.match(resultText(b.requests[3], "inspect"), /修订后乙/);
+  assert.doesNotMatch(JSON.stringify(b.requests.slice(3)), /修订前甲/);
+  assert.match(resultText(b.requests[4], "inspect"), /"status":"invalidated"/);
+  assert.match(resultText(b.requests[4], "recall"), /"status":"empty"/);
+  assert.doesNotMatch(JSON.stringify(b.requests.slice(4)), /修订后乙/);
+  for (const messages of b.requests.slice(5)) {
+    assert.equal(queryResult(messages, "inspect").isError, true);
+    assert.match(resultText(messages, "recall"), /unavailable/);
+    assert.equal(background(messages), undefined);
+  }
+});
+
+test("bound selectors, replace duplicate reads and distinguish expired and limited results", async t => {
+  const home = fresh();
+  const a = await open(t, home, route.scope, {}, "capture");
+  await a.prompt("大段资料".repeat(6000));
+  const b = await open(t, home, route.scope, { customTools: [sampleTool("ordinary", "普通结果")] }, "read");
+  const search = query => call("recall", { query });
+  await b.prompt("只读", [search("甲"), search("甲"), search("乙"), search("丙"),
+    search("大段资料"), call("resume"), ordinary(), reply("结束")]);
+  for (const messages of b.requests.slice(-2)) {
+    const statuses = messages.filter(m => m.role === "toolResult" && m.toolName.startsWith("jianzhi_"))
+      .map(m => JSON.parse(m.content[0].text.split("\n").at(-1)).status);
+    assert.deepEqual(statuses, ["expired", "expired", "empty", "empty", "limited", "limited"]);
+    assert.doesNotMatch(JSON.stringify(messages), /大段资料大段资料/);
+  }
 });
 
 test("untrusted and undelivered inputs cannot capture, inject, or contribute", async t => {
@@ -240,8 +434,8 @@ test("model changes and credential-like inputs stop automatic and tool access", 
 
 test("temporary overflow gives no partial basis, explicit resume works, and a stale contribution fails", async t => {
   const home = fresh();
-  const a = await open(t, home);
-  await a.prompt("大段资料".repeat(850), [call("resume"), () => {
+  const a = await open(t, home, route.scope, { customTools: [sampleTool("ordinary", "普通结果")] });
+  await a.prompt("大段资料".repeat(850), [call("resume"), ordinary(), () => {
     const saved = packet(home);
     app.require("memory").capture(home, route, saved.instance, {
       key: "other:1", occurredAt: new Date().toISOString(),
@@ -253,6 +447,7 @@ test("temporary overflow gives no partial basis, explicit resume works, and a st
   assert.match(JSON.stringify(a.requests[0]), /超出临时预算/);
   const results = a.manager.getEntries().filter(e => e.message?.role === "toolResult").map(e => e.message);
   assert.match(JSON.stringify(a.requests[1].at(-1)), /pi-live-v1/);
-  assert.equal(results[1].isError, true);
+  assert.match(resultText(a.requests[2], "resume"), /pi-live-v1/);
+  assert.equal(results[2].isError, true);
   assert.equal(packet(home).previous, null);
 });
