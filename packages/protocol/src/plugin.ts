@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const pluginId = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/)
-  .refine(id => !/^(?:local|storage|memory|retrieval|con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id));
+  .refine(id => !/^(?:local|storage|memory|retrieval|continuity|con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id));
 
 const relativeFile = z.string().max(240).refine(path =>
   path.split("/").every(part => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part) &&

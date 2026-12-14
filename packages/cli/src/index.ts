@@ -2,6 +2,7 @@ import { stripVTControlCharacters } from "node:util";
 import { ask, dataHome, type Runtime, syncSource } from "@jianzhi/kernel";
 import { destination, type Health } from "@jianzhi/protocol";
 import { Command, CommanderError } from "commander";
+import { addPrivacyCommands } from "./privacy.js";
 import { addPluginCommands } from "./plugins.js";
 
 export async function runCli(runtime: Runtime, version: string, argv: string[],
@@ -38,6 +39,7 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
       .option("--python <path>", "Python 插件使用的可信解释器绝对路径");
   }
 
+  addPrivacyCommands(cli, runtime, home, show);
   addPluginCommands(cli, runtime, () => runtime.require("storage").status(home()).home, show);
 
   cli.command("init").description("创建本地配置和数据库，保留已有数据").action(() => {
@@ -95,13 +97,13 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
       show({ cursor: position }, position ? `版本 ${position.revision} · 序号 ${position.sequence}` : "未导入");
     });
 
-  async function readBatch() {
+  async function readBatch(limit = 32 * 1024 * 1024) {
     const chunks: Buffer[] = [];
     let total = 0;
     if (process.stdin.isTTY) throw new Error("请通过标准输入传入 JSON。");
     for await (const chunk of process.stdin) {
       total += chunk.length;
-      if (total > 32 * 1024 * 1024) throw new Error("输入超过 32 MiB。");
+      if (total > limit) throw new Error(`输入超过 ${limit} 字节。`);
       chunks.push(chunk);
     }
     try {
@@ -118,6 +120,40 @@ export async function runCli(runtime: Runtime, version: string, argv: string[],
       const input = await readBatch();
       const result = runtime.require("memory").ingest(home(), route, input);
       show(result, `${source}/${scope} · 版本 ${result.revision} · 新增 ${result.addedEvents} 个事件、${result.addedRecords} 条记录`);
+    });
+
+  function thread(command: Command) {
+    return command.option("--source <name>", "来源", "local")
+      .requiredOption("--scope <name>", "本次主题分支的独立范围");
+  }
+
+  thread(cli.command("resume").description("只读恢复 Agent 贡献和待复核经历"))
+    .option("--bytes <n>", "完整接续包的 UTF-8 字节上限", "16384")
+    .action(({ source, scope, bytes }) => {
+      const result = runtime.require("continuity").resume(home(), destination(source, scope), Number(bytes));
+      const packet = result.packet;
+      if (!packet) return show(result, "资料超出预算，未交付部分背景。请调整 --bytes。");
+      const labels = {
+        initial: "尚无贡献，以下是当前经历",
+        unchanged: "没有新增记录",
+        review: "存在新记录，请结合后续变化复核旧贡献",
+        invalidated: "原依据已修订或移除，旧贡献已停用，请重新整理",
+      };
+      const lines = [`${source}/${scope} · ${labels[packet.state]}`];
+      const prior = packet.previous;
+      if (prior) lines.push(`[Agent 贡献，非用户确认] ${prior.agent} · ${prior.session} · 截至序号 ${prior.through}\n${prior.summary}`);
+      for (const row of packet.records) lines.push(`[经历] ${row.ref} · ${row.kind} · 序号 ${row.sequence}\n${row.body}`);
+      lines.push(`basis: ${packet.basis}`);
+      show(result, lines.join("\n"));
+    });
+
+  thread(cli.command("contribute").description("提交本次 Agent 理解，从标准输入读取 JSON"))
+    .action(async ({ source, scope }) => {
+      const route = destination(source, scope);
+      const input = await readBatch(64 * 1024);
+      const { revision, through, eventKey, savedAt } = runtime.require("continuity").contribute(home(), route, input);
+      show({ ...route, revision, through, eventKey, savedAt },
+        `${source}/${scope} · 已保存 Agent 贡献 ${revision}，覆盖到序号 ${through}`);
     });
 
   scoped(cli.command("recall <query>").description("按原文片段或完整引用回忆"))

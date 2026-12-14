@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { type Capability, destination, samePosition } from "@jianzhi/protocol";
+import { type Capability, destination, samePosition, sensitive } from "@jianzhi/protocol";
 import { z } from "zod";
 import type { Config } from "./config.js";
 import type { Runtime } from "./index.js";
@@ -103,6 +103,7 @@ async function invoke<T>(runtime: Runtime, home: string, options: Selection, cap
 
 export function ask(runtime: Runtime, home: string, model: Config["model"], prompt: string,
                     options: Selection & { adapter?: string }) {
+  if (sensitive.test(prompt.normalize("NFKC"))) throw new Error("消息疑似含凭据，未发送。");
   if (options.plugin === undefined) {
     if (options.allow || options.python) throw new Error("请指定 --plugin。");
     return generate(options.adapter, model, prompt);
@@ -132,7 +133,8 @@ const unchanged = z.strictObject({ version: z.literal(1), unchanged: z.literal(t
 
 export function syncSource(runtime: Runtime, home: string, options: Selection & { scope?: string; input?: string }) {
   if (!options.plugin || !options.scope) throw new Error("来源同步需要显式指定 --plugin 和 --scope。");
-  const route = destination(options.plugin, options.scope);
+  const target = destination(options.plugin, options.scope);
+  const route = runtime.require("storage").privacy?.bind(home, target) ?? target;
   const memory = runtime.require("memory");
   const cursor = memory.cursor(home, route);
   return invoke(runtime, home, options, "source.experience",
@@ -142,7 +144,7 @@ export function syncSource(runtime: Runtime, home: string, options: Selection & 
         const current = memory.cursor(home, route);
         if (!samePosition(cursor, current)) throw new Error("同步期间来源游标已变化，请先核对。");
         if (!current) throw new Error("首次同步必须提供快照。");
-        return { ...route, sequence: current.sequence, revision: current.revision, addedEvents: 0, addedRecords: 0 };
+        return { ...target, sequence: current.sequence, revision: current.revision, addedEvents: 0, addedRecords: 0 };
       }
       return memory.ingest(home, route, raw, cursor);
     });

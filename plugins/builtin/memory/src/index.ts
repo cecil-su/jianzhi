@@ -21,6 +21,10 @@ function digest(events: Event[]) {
 }
 
 function check(events: Event[]) {
+  for (const event of events) for (const { body } of event.entries) {
+    if (!body.isWellFormed() || body.includes("\0")) throw new Error("经历正文包含无效字符，未写入。");
+    if (sensitive.test(body.normalize("NFKC"))) throw new Error("资料疑似包含凭据，请核实并脱敏。");
+  }
   if (sensitive.test(JSON.stringify(events))) throw new Error("资料疑似包含凭据，请核实并脱敏。");
 }
 
@@ -38,7 +42,7 @@ function ingest(storage: Storage, home: string, route: Route, input: unknown, ex
   if (before?.revision === revision) {
     if (expected && !samePosition(storage.cursor(home, route), expected)) throw new Error(incompatible);
     if (events.length !== before.sequence) throw new Error(incompatible);
-    return { ...route, revision, sequence: before.sequence, addedEvents: 0, addedRecords: 0 };
+    return { source: route.source, scope: route.scope, revision, sequence: before.sequence, addedEvents: 0, addedRecords: 0 };
   }
   const fingerprint = digest(events);
   const offset = before?.sequence ?? 0;
@@ -50,9 +54,30 @@ function ingest(storage: Storage, home: string, route: Route, input: unknown, ex
   });
 }
 
+// Live sources do not own a replayable snapshot of earlier sessions. Mark the
+// digest domain so neither ingestion mode can take over the other's prefix.
+function capture(storage: Storage, home: string, target: Route, instance: string, input: unknown) {
+  const route = destination(target.source, target.scope);
+  const parsed = event.safeParse(input);
+  if (route.source === "local" || !name.safeParse(instance).success || sensitive.test(instance) ||
+      !parsed.success || !parsed.data.entries.length) throw new Error("实时经历格式无效。");
+  const item = parsed.data;
+  const refs = new Set(item.entries.map(e => e.ref));
+  if (refs.size !== item.entries.length) throw new Error("实时经历引用重复。");
+  check([item]);
+  return storage.append(home, target, ({ current }) => {
+    if (current && (current.instance !== instance || !current.digest.startsWith("live:"))) {
+      throw new Error(incompatible);
+    }
+    const hash = createHash("sha256").update(JSON.stringify([current?.digest, item])).digest("hex");
+    return { instance, revision: (current?.revision ?? 0) + 1, digest: "live:" + hash, events: [item] };
+  });
+}
+
 function createMemory(storage: Storage): Memory {
   return {
     cursor: (home, route) => storage.cursor(home, route),
+    capture: (home, route, instance, input) => capture(storage, home, route, instance, input),
     ingest: (home, route, input, expected) => ingest(storage, home, route, input, expected),
     remember(home, scope, body, ref, links = []) {
       const route = destination("local", scope);

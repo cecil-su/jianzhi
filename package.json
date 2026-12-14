@@ -22,7 +22,8 @@
     "@jianzhi/cli": "0.1.0-dev.0",
     "@jianzhi/storage-sqlite": "0.1.0-dev.0",
     "@jianzhi/memory": "0.1.0-dev.0",
-    "@jianzhi/retrieval": "0.1.0-dev.0"
+    "@jianzhi/retrieval": "0.1.0-dev.0",
+    "@jianzhi/continuity": "0.1.0-dev.0"
   },
   "devDependencies": {
     "@jianzhi/sdk": "0.1.0-dev.0",

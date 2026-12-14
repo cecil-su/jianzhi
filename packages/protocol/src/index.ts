@@ -1,10 +1,17 @@
+import type { Privacy } from "./privacy.js";
+export type { Privacy, PrivacyCounts, PrivacyState } from "./privacy.js";
+import type { ContinuityView } from "./continuity.js";
 import { z } from "zod";
+
+export type { Continuity, Contribution, ContinuityView, Handoff, ResumePacket, ResumeResult } from "./continuity.js";
 
 export { type Capability, capabilitySchema, type Manifest, manifestSchema, pluginId } from "./plugin.js";
 
 export const name = z.string().regex(/^[\p{L}\p{N}][\p{L}\p{N}._:/-]{0,159}$/u);
 export const sensitive = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:Bearer\s+[\w.-]{8,}|gh[pousr]_[\w]{20,}|sk-[\w-]{16,})|(?:密码|password|api[_-]?key|access[_-]?token|cookie|authorization)\s*["']?\s*[:=]\s*\S/i;
-export type Route = { source: string; scope: string };
+// Only trusted in-process callers bind a generation across asynchronous work.
+// This is a stale-work guard, never an authorization or a wire field.
+export type Route = { source: string; scope: string; expectedAccess?: string };
 
 export function destination(source = "local", scope = "main"): Route {
   if (!name.safeParse(source).success || !name.safeParse(scope).success ||
@@ -60,6 +67,8 @@ export interface ReadView {
 }
 
 export interface Storage {
+  privacy?: Privacy;
+  continuity?<T>(home: string, route: Route, mode: "read" | "write", select: (view: ContinuityView) => T): T;
   initialize(home: string): Health & { created: boolean };
   status(home: string, options?: { check?: boolean }): Health;
   cursor(home: string, route: Route): Position | null;
@@ -69,6 +78,8 @@ export interface Storage {
 
 export interface Memory {
   cursor(home: string, route: Route): Position | null;
+  /** Append one live event. Snapshot imports use separate streams. */
+  capture(home: string, route: Route, instance: string, event: Experience): Receipt;
   ingest(home: string, route: Route, input: unknown, expected?: Position | null): Receipt;
   remember(home: string, scope: string, body: string, ref?: string, links?: string[]): Receipt & { ref: string };
 }

@@ -1,4 +1,4 @@
-# Pi · 可选模型插件
+# Pi · 可选接续扩展与模型插件
 
 在仓库根目录按[快速开始](../../../README.md)安装并构建核心和 SDK，然后在本目录单独执行：
 
@@ -7,7 +7,28 @@ npm ci --ignore-scripts
 npm test
 ```
 
-测试使用模拟运行时，不访问模型。插件依赖同仓 `packages/sdk` 的构建结果。回到根目录，选择已初始化的独立数据目录（所有命令使用同一 `--home` 或 `JIANZHI_HOME`）：
+测试使用 Pi 1.10.0 SDK 和模拟推理，无需账号或外部模型。两个方向分别启用，不能互相代替。
+
+## Pi → 渐知：接续扩展（J2）
+
+在本目录运行 `node --test extension.test.mjs` 即可离线验证。测试通过 Pi 的扩展加载器加载 `extension.mjs`，脚本模型在会话 A 贡献建议，用户随后纠正；会话 B 接续、按关键词及引用查阅，再提交更新。只用合成资料。
+
+宿主需在全新会话启动时显式加载同仓扩展并提供四个字符串标志：
+
+| 标志 | 值 |
+| --- | --- |
+| `--jianzhi-home` | 已用核心 init 初始化的独立资料库绝对路径，真实试用需单独授权，无默认目录 |
+| `--jianzhi-scope` | 一个主题分支，如 `garden/main`，不同分支使用不同值 |
+| `--jianzhi-model` | 与当前模型一致的 `provider/id`，须核实实际服务与接收范围 |
+| `--jianzhi-access` | `capture` 仅采集、`read` 仅提供历史背景及查询、`collaborate` 采集和查询并允许贡献 |
+
+使用 SDK 时将扩展绝对路径放入 DefaultResourceLoader 的 additionalExtensionPaths，加载后通过 session.extensionRunner.setFlagValue 设置四个标志（名称省略前导 `--`），再调用 session.bindExtensions。关闭时触发 session_shutdown 并释放会话。可直接参考[测试中的 open](extension.test.mjs)。在独立新会话中选择同一库与范围并授予 read 或 collaborate，可接续已有资料。缺少模式或绑定失败不会自动开放能力。交互界面底部显示绑定模式和范围，辨认无误后再输入项目内容；看到“已暂停”时按未同步处理。
+
+扩展使用已编译的核心，不需要执行 plugin install。在 collaborate 模式下，它会写入当前分支的已送达交互文本，向指定模型临时提供接续背景，开放 `jianzhi_resume`、`jianzhi_recall`、`jianzhi_inspect`、`jianzhi_contribute`。首次贡献确保数据库至少为结构 9。切树或编辑等情况暂停绑定。主动查询正文临时送达，Pi 历史可保留回执、参数和模型回复。CLI 的 privacy pause/revoke 可阻止整个范围后续使用，旧绑定在 unpause 后仍然失效。使用条件与限制见[接入合同](../../../docs/07-Agent接入.md)和[安全边界](../../../docs/08-安全与数据所有权.md)。
+
+## 渐知 → Pi：模型插件
+
+单轮模型插件依赖同仓 `packages/sdk` 的构建结果。回到根目录，选择已初始化的独立数据目录（所有命令使用同一 `--home` 或 `JIANZHI_HOME`）：
 
 ```sh
 node dist/index.js plugin inspect plugins/official/pi

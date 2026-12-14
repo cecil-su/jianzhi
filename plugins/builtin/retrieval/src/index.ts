@@ -1,5 +1,5 @@
 import { defineComponent } from "@jianzhi/kernel";
-import { normalize, type Reason, type RecordInfo, type Retrieval, type Storage } from "@jianzhi/protocol";
+import { normalize, sensitive, type Reason, type RecordInfo, type Retrieval, type Storage } from "@jianzhi/protocol";
 import { z } from "zod";
 
 const instant = z.iso.datetime({ offset: true });
@@ -70,7 +70,8 @@ function createRecall(storage: Storage): Retrieval["recall"] {
           replacedBySequence: next && next !== row ? next.sequence : null,
         };
       });
-      return { ...route, asOf, truncated, records };
+      if (records.some(r => sensitive.test(r.body.normalize("NFKC")))) throw new Error("资料疑似含凭据，已停止。");
+      return { source: route.source, scope: route.scope, asOf, truncated, records };
     });
   };
 }

@@ -1,8 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
 import { defineComponent } from "@jianzhi/kernel";
-import type { Batch, Route, Storage } from "@jianzhi/protocol";
+import type { Batch, ReadView, Route, Storage } from "@jianzhi/protocol";
 import { z } from "zod";
 import { initialize, status, withMemory } from "./database.js";
+import { continuityLog } from "./continuity.js";
+import { controls } from "./privacy.js";
+import { snapshots } from "./snapshots.js";
+import { authorize, excluded } from "./policy.js";
 import { pairs } from "./search.js";
 
 const metadata = z.object({
@@ -48,52 +52,67 @@ function insertBatch(db: DatabaseSync, route: Route, offset: number, batch: Batc
       addedRecords++;
     }
   }
-  return { ...route, revision, sequence, addedEvents: pending.length, addedRecords };
+  return { source: route.source, scope: route.scope, revision, sequence, addedEvents: pending.length, addedRecords };
+}
+
+function readView(db: DatabaseSync, streamId: number, asOf: string | null): ReadView {
+  const rows = db.prepare(`SELECT r.id,r.ref,r.kind,r.sequence,r.related,e.event_key AS eventKey,
+      e.occurred_at AS occurredAt,e.visible_at AS visibleAt,e.learned_at AS learnedAt
+    FROM records r JOIN events e USING(stream_id,sequence)
+    WHERE r.stream_id=? AND (? IS NULL OR e.visible_at<=?) ORDER BY r.sequence DESC,r.id DESC`)
+    .all(streamId, asOf, asOf).map(row => metadata.parse(row));
+  const body = db.prepare(`SELECT r.body FROM records r JOIN events e USING(stream_id,sequence)
+    WHERE r.stream_id=? AND r.id=? AND (? IS NULL OR e.visible_at<=?)`);
+  return {
+    rows,
+    body(id) {
+      const value = body.get(streamId, id, asOf, asOf)?.body;
+      if (typeof value !== "string") throw new Error("记录正文不可用。");
+      return value;
+    },
+    candidates(needle) {
+      const terms = pairs(needle).slice(0, 16).map(term => `"${term}"`).join(" AND ");
+      return terms ? new Set(db.prepare(`SELECT r.id FROM records_fts
+        JOIN records r ON r.id=records_fts.rowid JOIN events e USING(stream_id,sequence)
+        WHERE records_fts MATCH ? AND r.stream_id=? AND (? IS NULL OR e.visible_at<=?)`)
+        .all(terms, streamId, asOf, asOf).map(row => Number(row.id))) : null;
+    },
+  };
 }
 
 const storage: Storage = {
+  privacy: { ...controls, ...snapshots },
+  continuity: (home, route, mode, select) => continuityLog(home, route, mode, select, readView),
   initialize,
   status,
   cursor(home, route) {
     if (status(home).schemaVersion === 1) return null;
-    return withMemory(home, false, db => find(db, route));
+    return withMemory(home, false, db => {
+      authorize(db, route);
+      return find(db, route);
+    });
   },
   append(home, route, plan) {
     return withMemory(home, true, db => {
+      authorize(db, route);
       const current = find(db, route);
       const exists = db.prepare(`SELECT 1 FROM records r JOIN streams s ON s.id=r.stream_id
         WHERE s.source=? AND s.scope=? AND r.ref=? LIMIT 1`);
       const batch = plan({ current, has: ref => !!exists.get(route.source, route.scope, ref) });
+      const blocked = excluded(db, route);
+      for (const event of batch.events) for (const item of event.entries) {
+        if (blocked(item.ref) || item.related.some(blocked)) throw new Error("引用或关联已被排除，未写入。");
+      }
       return insertBatch(db, route, current?.sequence ?? 0, batch);
     });
   },
   read(home, route, asOf, select) {
     return withMemory(home, false, db => {
+      authorize(db, route);
       const stream = db.prepare("SELECT id FROM streams WHERE source=? AND scope=?").get(route.source, route.scope);
       if (!stream) throw new Error("该来源和范围尚无经历。");
       const streamId = Number(stream.id);
-      const rows = db.prepare(`SELECT r.id,r.ref,r.kind,r.sequence,r.related,e.event_key AS eventKey,
-          e.occurred_at AS occurredAt,e.visible_at AS visibleAt,e.learned_at AS learnedAt
-        FROM records r JOIN events e USING(stream_id,sequence)
-        WHERE r.stream_id=? AND (? IS NULL OR e.visible_at<=?) ORDER BY r.sequence DESC,r.id DESC`)
-        .all(streamId, asOf, asOf).map(row => metadata.parse(row));
-      const body = db.prepare(`SELECT r.body FROM records r JOIN events e USING(stream_id,sequence)
-        WHERE r.stream_id=? AND r.id=? AND (? IS NULL OR e.visible_at<=?)`);
-      return select({
-        rows,
-        body(id) {
-          const value = body.get(streamId, id, asOf, asOf)?.body;
-          if (typeof value !== "string") throw new Error("记录正文不可用。");
-          return value;
-        },
-        candidates(needle) {
-          const terms = pairs(needle).slice(0, 16).map(term => `"${term}"`).join(" AND ");
-          return terms ? new Set(db.prepare(`SELECT r.id FROM records_fts
-            JOIN records r ON r.id=records_fts.rowid JOIN events e USING(stream_id,sequence)
-            WHERE records_fts MATCH ? AND r.stream_id=? AND (? IS NULL OR e.visible_at<=?)`)
-            .all(terms, streamId, asOf, asOf).map(row => Number(row.id))) : null;
-        },
-      });
+      return select(readView(db, streamId, asOf));
     });
   },
 };

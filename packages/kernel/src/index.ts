@@ -1,4 +1,4 @@
-import type { Memory, Retrieval, Storage } from "@jianzhi/protocol";
+import type { Continuity, Memory, Retrieval, Storage } from "@jianzhi/protocol";
 import { type Component, Context } from "cordis";
 
 export { defineComponent } from "cordis";
@@ -6,7 +6,7 @@ export { ask, syncSource } from "./bridge.js";
 export { dataHome, initialConfig, loadConfig } from "./config.js";
 export { checkPlugin, inspectPlugin, installPlugin, listPlugins, setEnabled, uninstallPlugin } from "./plugins.js";
 
-type Services = { storage: Storage; memory: Memory; retrieval: Retrieval };
+type Services = { storage: Storage; memory: Memory; retrieval: Retrieval; continuity: Continuity };
 declare module "cordis" {
   interface Context extends Services {}
 }
@@ -46,7 +46,10 @@ export async function startRuntime(components: readonly Builtin[]): Promise<Runt
           case "storage.status": return !!ctx.get("storage");
           case "memory.cursor":
           case "memory.ingest":
+          case "memory.capture":
           case "memory.remember": return !!ctx.get("memory");
+          case "continuity.resume":
+          case "continuity.contribute": return !!ctx.get("continuity");
           case "retrieval.recall": return !!ctx.get("retrieval");
           default: return false;
         }
