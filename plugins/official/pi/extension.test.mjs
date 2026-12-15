@@ -341,6 +341,95 @@ test("review supplies only the current fragment; a fresh session inherits the co
   assert.equal(background(b.requests[0]).previous.summary, "改为周三");
 });
 
+test("a fresh reviewer can compare pinned evidence with a distant correction without persisting the excerpt", async t => {
+  const home = fresh();
+  const a = await open(t, home, route.scope, {}, "capture");
+  await a.prompt("🌱取件柜=LF5831，星期五");
+  for (let i = 0; i < 6; i++) await a.prompt(String(i).repeat(40000));
+  await a.prompt("改星期三，柜号不变");
+  const b = await open(t, home);
+  const read = messages => JSON.parse(resultText(messages, "review").split("\n").at(-1));
+  const advance = () => call("review", { advance: true });
+  await b.prompt("请接续安排", [call("review"), ({ messages }) => {
+    const first = read(messages);
+    assert.equal(first.records[0].sequence, 1);
+    return call("review", { advance: true, keep: [{ record: 0, offset: 1, chars: 10 }] });
+  }, advance(), advance(), advance(), advance(), ({ messages }) => {
+    const page = read(messages);
+    assert.equal(page.status, "complete");
+    assert.equal(page.pinned.length, 1);
+    assert.equal(page.pinned[0].text, "取件柜=LF5831");
+    assert.equal(page.pinned[0].more, true);
+    assert.equal(page.pinned[0].sequence, 1);
+    assert.match(page.records.at(-2).body, /改星期三/);
+    return call("contribute", { basis: page.basis, summary: page.pinned[0].text + "，星期三" });
+  }, reply("完成")]);
+  const saved = packet(home).previous;
+  assert.equal(saved.through, 9);
+  assert.equal(saved.summary, "取件柜=LF5831，星期三");
+  const receipts = b.manager.getEntries().filter(e => e.message?.toolName === "jianzhi_review");
+  assert.equal(receipts.length, 6);
+  assert.doesNotMatch(JSON.stringify(receipts), /LF5831|取件柜|星期三|pinned/);
+});
+
+test("pinned tool results keep their actual request across queued inputs and late corrections", async t => {
+  for (const measured of [0, 1]) {
+    const home = fresh();
+    const a = await open(t, home, route.scope, { customTools: [sampleTool("batch", "42 ms")] },
+      "capture", { ...dialogue, tools: "batch" });
+    const omitted = reply("略".repeat(5500));
+    const answer = [reply(invoke("batch")), reply("测量完成")];
+    const [first, ...rest] = measured === 0 ? [...answer, omitted] : [omitted, ...answer];
+    await a.prompt("测甲机", [async () => {
+      await a.session.followUp("测乙机");
+      return first;
+    }, ...rest]);
+    const writer = await open(t, home, route.scope, {}, "capture");
+    for (const s of ["种".repeat(14000), "叶".repeat(14000), "甲机减 10 ms，乙机不变。"]) await writer.prompt(s);
+    const b = await open(t, home);
+    await b.prompt("复核", [call("review"),
+      call("review", { advance: true, keep: [0, 1, 2, 3].map(record => ({ record })) }), reply("完成")]);
+    const page = JSON.parse(resultText(b.requests[2], "review").split("\n").at(-1));
+    assert.equal(page.status, "complete");
+    assert.match(page.records.at(-2).body, /甲机减/);
+    const [,, result, response] = page.pinned;
+    const owner = page.pinned[measured];
+    assert.equal(result.text, "42 ms");
+    assert.deepEqual(result.related, [owner.ref]);
+    assert.deepEqual(response.related, [owner.ref, result.ref]);
+  }
+});
+
+test("review rechecks previous and selected records, rejects over-budget selections and can drop them", async t => {
+  const home = fresh();
+  const a = await open(t, home);
+  await a.prompt("已确认", [({ messages }) => call("contribute", {
+    basis: background(messages).basis, summary: "旧理解，仍待复核",
+  }), reply("完成")]);
+  const writer = await open(t, home, route.scope, {}, "capture");
+  for (const s of ["甲", "乙", "丙"]) await writer.prompt(s.repeat(14000));
+  const b = await open(t, home, route.scope, {}, "read");
+  const pick = fields => call("review", { advance: true, ...fields });
+  const read = messages => JSON.parse(resultText(messages, "review").split("\n").at(-1));
+  await b.prompt("复核", [call("review"), pick({ keep: [{ record: 2 }] }),
+    pick({ keep: [0, 500, 1000].map(offset => ({ record: 0, offset, chars: 500 })) }),
+    pick({ keep: [{ record: -1 }, { record: 0, chars: 2 }] }), ({ messages }) => {
+      const p = read(messages);
+      assert.equal(p.status, "more");
+      assert.deepEqual(p.pinned.map(r => r.text), ["旧理解，仍待复核", "甲甲"]);
+      return pick({ drop: [0], keep: [{ record: 0, chars: 1 }] });
+    }, ({ messages }) => {
+      const p = read(messages);
+      assert.equal(p.status, "complete");
+      assert.deepEqual(p.pinned.map(r => r.text), ["甲甲", "乙"]);
+      app.require("storage").privacy.change(home, route, "pause");
+      return call("history");
+    }, reply("结束")]);
+  assert.equal(queryResult(b.requests[2], "review").isError, true);
+  assert.match(resultText(b.requests[3], "review"), /3584.*未翻页/);
+  assert.doesNotMatch(JSON.stringify(b.requests.at(-1).filter(m => m.role === "toolResult")), /旧理解|甲甲|乙|pinned/);
+});
+
 test("review cannot advance after a new input, concurrent update or permission change", async t => {
   const home = fresh();
   const a = await open(t, home);
@@ -361,6 +450,83 @@ test("review cannot advance after a new input, concurrent update or permission c
   }, reply("结束")]);
   assert.equal(queryResult(a.requests[3], "review").isError, true);
   assert.doesNotMatch(JSON.stringify(a.requests.at(-1).filter(m => m.role === "toolResult")), /早期依据|basis/);
+});
+
+test("a completed review survives limited inspect and three history chunks within four slots", async t => {
+  const home = fresh();
+  const writer = await open(t, home, route.scope, { customTools: [sampleTool("batch", "42 ms")] },
+    "capture", { ...dialogue, tools: "batch" });
+  const label = "指定设备=丙机";
+  const input = "档".repeat(24000 - label.length) + label;
+  await writer.prompt(input, [reply(invoke("batch")), reply("测量完成")]);
+  const extra = await open(t, home, route.scope, {}, "capture");
+  await extra.prompt("填".repeat(14000));
+  const correction = "丙机减 6 ms，丁机不变";
+  await extra.prompt(correction);
+
+  const b = await open(t, home);
+  const read = (messages, name) => JSON.parse(resultText(messages, name).split("\n").at(-1));
+  let basis, owner, head;
+  const chunk = offset => call("history", { start: owner, head, limit: 1, chars: 8000, offset });
+  await b.prompt("复核", [call("review"), call("review", { advance: true }), ({ messages }) => {
+    const record = read(messages, "review").records.findIndex(r => r.kind === "tool:batch");
+    assert.ok(record >= 0);
+    return call("review", { advance: true, keep: [{ record }] });
+  }, ({ messages }) => {
+    const page = read(messages, "review");
+    assert.equal(page.status, "complete");
+    assert.doesNotMatch(JSON.stringify(messages), /指定设备=丙机/);
+    basis = page.basis;
+    head = page.sequence;
+    owner = page.pinned[0].related[0];
+    return call("inspect", { ref: page.pinned[0].ref });
+  }, ({ messages }) => {
+    assert.equal(read(messages, "inspect").status, "limited");
+    return chunk(0);
+  }, ...[0, 1, 2].map(i => ({ messages }) => {
+    const row = read(messages, "history").records[0];
+    assert.equal(row.ref, owner);
+    const page = read(messages, "review");
+    assert.equal(page.status, "complete");
+    assert.equal(page.basis, basis);
+    if (i < 2) return chunk(row.nextOffset);
+    assert.equal(row.nextOffset, null);
+    assert.ok(row.text.endsWith(label));
+    assert.equal(read(messages, "inspect").status, "expired");
+    assert.equal(page.pinned[0].text, "42 ms");
+    assert.ok(page.records.some(r => r.body === correction));
+    const history = messages.filter(m => m.role === "toolResult" && m.toolName === "jianzhi_history");
+    assert.equal(history.map(m => JSON.parse(m.content[0].text.split("\n").at(-1)).records[0].text).join(""), input);
+    return call("contribute", { basis, summary: "丙机校正为 36 ms" });
+  }), reply("完成")]);
+  assert.equal(packet(home).previous.summary, "丙机校正为 36 ms");
+});
+
+test("a reserved review is reauthorized, expires on concurrent changes and never pins an incomplete page", async t => {
+  const home = fresh();
+  const a = await open(t, home);
+  const searches = () => ["甲", "乙", "丙", "丁"].map(query => call("recall", { query }));
+  const read = messages => JSON.parse(resultText(messages, "review").split("\n").at(-1));
+  let basis;
+  await a.prompt("旧读数" + "种".repeat(26000), [call("review"), ...searches(), ({ messages }) => {
+    assert.equal(read(messages).status, "expired");
+    return call("review");
+  }, call("review", { advance: true }), ...searches(), ({ messages }) => {
+    const page = read(messages);
+    assert.equal(page.status, "complete");
+    basis = page.basis;
+    app.require("memory").capture(home, route, "pi-live-v1", {
+      key: "update:1", occurredAt: new Date().toISOString(),
+      entries: [{ ref: "update:1", kind: "interactive", body: "撤回旧读数", related: [] }],
+    });
+    return call("history", { limit: 1 });
+  }, ({ messages }) => {
+    assert.equal(read(messages).status, "unavailable");
+    assert.doesNotMatch(resultText(messages, "review"), /种种|basis/);
+    return call("contribute", { basis, summary: "过期理解" });
+  }, reply("结束")]);
+  assert.equal(queryResult(a.requests.at(-1), "contribute").isError, true);
+  assert.equal(app.require("continuity").resume(home, route, 1048576).packet.previous, null);
 });
 
 test("bound selectors, replace duplicate reads and distinguish expired and limited results", async t => {
