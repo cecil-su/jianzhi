@@ -13,7 +13,7 @@ const app = await startApplication();
 after(() => app.dispose());
 const { initialize, status } = app.require("storage");
 const { ingest, remember, cursor } = app.require("memory");
-const { resume, contribute } = app.require("continuity");
+const { resume, contribute, history, review } = app.require("continuity");
 const route = destination("local", "garden/main");
 const offer = (basis, summary = "建议周五浇水") => ({
   version: 1, agent: "first", session: "s1", basis, summary,
@@ -54,6 +54,131 @@ test("independent CLI sessions carry an unlinked correction into a new contribut
   assert.equal(last.previous.session, "s2");
   assert.equal(last.previous.through, 2);
   assert.deepEqual(last.records, []);
+  const page = cli(["history", ...scope, "--order", "newer", "--limit", "1", "--chars", "3"]);
+  assert.equal(page.records[0].text, "下周要");
+  assert.equal(page.next, next.records[0].ref);
+  assert.equal(cli(["history", ...scope, "--start", page.next, "--head", String(page.head)]).records[0].text,
+    "改成周三，周五不在家。");
+  assert.deepEqual(cli(["resume", ...scope]).packet, last);
+  remember(home, route.scope, "补".repeat(26000));
+  const firstPage = cli(["review", ...scope]);
+  assert.equal(firstPage.previous.summary, "已改为周三");
+  assert.equal(firstPage.status, "more");
+  const end = cli(["review", ...scope, "--after", firstPage.next]);
+  assert.equal(end.status, "complete");
+  assert.equal(cli(["contribute", ...scope], offer(end.basis, "已复核补充")).through, 3);
+});
+
+test("sequential review covers oversized evidence exactly, including escaped text and same-event links", () => {
+  const home = fresh();
+  const target = destination("journal", route.scope);
+  const links = Array.from({ length: 256 }, (_, i) => "树".repeat(150) + i);
+  const entries = links.map(ref => ({ ref, kind: "fact", body: "种子" }));
+  const body = '🌱"\\\u0001'.repeat(51000);
+  entries.push({ ref: "large", kind: "fact", body, related: links },
+    { ref: "tail", kind: "fact", body: "土".repeat(200000) });
+  ingest(home, target, { version: 1, instance: "book", revision: 1, events: [
+    { key: "one", occurredAt: "2026-01-01T00:00:00Z", entries },
+  ] });
+  assert.equal(resume(home, target, 1048576).status, "limited");
+  assert.ok(app.available("continuity.review"));
+  let page = review(home, target);
+  const first = page.next;
+  assert.equal(page.status, "more");
+  assert.throws(() => review(home, target, "1" + first), /复核/);
+  assert.throws(() => contribute(home, target, offer(first)));
+  const records = [];
+  for (;;) {
+    assert.ok(Buffer.byteLength(JSON.stringify(page)) <= 60 * 1024);
+    for (const r of page.records) {
+      if (r.part === 0) records.push({ ref: r.ref, body: "", related: [] });
+      const record = records.at(-1);
+      assert.equal(record.ref, r.ref);
+      assert.ok(r.body.isWellFormed());
+      record.body += r.body;
+      record.related.push(...r.related);
+    }
+    if (!page.next) break;
+    assert.equal(page.basis, undefined);
+    page = review(home, target, page.next);
+  }
+  assert.equal(status(home).schemaVersion, 3);
+  assert.deepEqual(records, entries.map(({ ref, body, related = [] }) => ({ ref, body, related })));
+  const input = offer(page.basis, "证据已核对");
+  assert.equal(contribute(home, target, input).through, 1);
+  assert.throws(() => contribute(home, target, input), /重新接续/);
+  assert.throws(() => review(home, target, first), /复核/);
+  assert.equal(resume(home, target).packet.previous.summary, input.summary);
+});
+
+test("review cannot cross a correction or grant change, or resurrect a retired summary", () => {
+  const home = fresh();
+  const privacy = app.require("storage").privacy;
+  remember(home, route.scope, "旧决定", "plan");
+  contribute(home, route, offer(resume(home, route).packet.basis));
+  remember(home, route.scope, "补".repeat(26000));
+  const read = after => review(home, route, after);
+  const a = read();
+  const stale = read(a.next).basis;
+  remember(home, route.scope, "已取消", "plan");
+  assert.throws(() => read(a.next), /复核/);
+  assert.throws(() => contribute(home, route, offer(stale)), /重新接续/);
+  const b = read();
+  assert.equal(b.state, "invalidated");
+  assert.equal(b.previous, null);
+  assert.equal(read(b.next).records.at(-1).body, "已取消");
+  const before = read(b.next).basis;
+  privacy.change(home, route, "pause");
+  assert.throws(() => read(b.next));
+  privacy.change(home, route, "unpause");
+  assert.throws(() => read(b.next), /复核/);
+  assert.throws(() => contribute(home, route, offer(before)), /重新接续/);
+  privacy.change(home, route, "revoke");
+  assert.throws(() => read());
+});
+
+test("history pages skip retired versions, preserve tied event order and guard chunk reads", () => {
+  const home = fresh();
+  const scope = destination("pi", "garden");
+  const put = (key, entries) => app.require("memory").capture(home, scope, "live", {
+    key, occurredAt: new Date().toISOString(),
+    entries: entries.map(([ref, kind, body]) => ({ ref, kind, body, related: [] })),
+  });
+  put("one", [["a", "note", "旧消息"], ["b", "note", "花🌱园"], ["c", "note", "已删"]]);
+  put("two", [["c", "removed", ""], ["a", "answer", "新消息"], ["d", "note", "NEW"]]);
+  assert.equal(app.available("continuity.history"), true);
+  const read = opts => history(home, scope, opts);
+  assert.deepEqual(read().records.map(r => r.ref), ["d", "a", "b"]);
+  assert.equal(read({ query: "旧消息" }).status, "empty");
+  assert.equal(read({ start: "c" }).status, "invalidated");
+  assert.equal(read({ query: "Ｎｅｗ" }).records[0].ref, "d");
+  const opts = { order: "newer", limit: 1, chars: 2 };
+  const first = read(opts);
+  assert.equal(first.next, "a");
+  assert.equal(first.records[0].text, "花🌱");
+  const chunk = { ...opts, start: "b", head: first.head, offset: first.records[0].nextOffset };
+  assert.equal(read(chunk).records[0].text, "园");
+  assert.equal(read({ ...opts, start: first.next }).next, "d");
+  assert.equal(read({ ...opts, kind: "note" }).next, "d");
+  for (const bad of [{ limit: 41 }, { chars: 0 }, { offset: 1 }, { scope: "other" }]) {
+    assert.throws(() => read(bad));
+  }
+  put("three", [["b", "note", "替换"]]);
+  assert.equal(read(chunk).status, "invalidated");
+  assert.equal(read({ ...chunk, head: 3, kind: "answer" }).status, "invalidated");
+  assert.equal(read().basis, undefined);
+  assert.throws(() => history(home, route));
+});
+
+test("history fits escaped previews to the byte budget without dropping the next record", () => {
+  const home = fresh();
+  for (const ref of ["one", "two", "three"]) remember(home, route.scope, "\u0001".repeat(8000), ref);
+  const page = history(home, route, { chars: 8000 });
+  assert.equal(page.records.length, 1);
+  assert.equal(page.next, "two");
+  assert.ok(Buffer.byteLength(JSON.stringify(page)) < 65536);
+  assert.equal(history(home, route, { start: page.next }).records[0].ref, "two");
+  assert.equal(resume(home, route, 65536).status, "limited");
 });
 
 test("read-only snapshot, bounded packets and stale writers cannot advance coverage", () => {
@@ -118,6 +243,7 @@ test("source/branch bound handoffs survive external sync without accepting imper
   assert.equal(removed.packet.records.at(-1).kind, "removed");
   ingest(home, a, add([], "2999-01-01T00:00:00Z"));
   assert.throws(() => resume(home, a), /尚不可见/);
+  assert.throws(() => history(home, a), /尚不可见/);
   assert.throws(() => contribute(home, a, offer(removed.packet.basis)), /尚不可见/);
 });
 

@@ -3,6 +3,9 @@ import { defineComponent } from "@jianzhi/kernel";
 import { destination, name, sensitive, type Continuity, type ContinuityView, type Handoff,
   type ResumePacket, type ResumeResult, type Route, type Storage } from "@jianzhi/protocol";
 import { z } from "zod";
+import { episodeService } from "./episodes.js";
+import { historyPage } from "./history.js";
+import { evidence, reviewedBasis, reviewPage } from "./review.js";
 
 const maxBytes = 1024 * 1024;
 const input = z.strictObject({
@@ -12,7 +15,7 @@ const input = z.strictObject({
 });
 const limited = { status: "limited", bytes: 0, packet: null } as const;
 
-function prepare(route: Route, view: ContinuityView, budget: number): ResumeResult {
+function snapshot(route: Route, view: ContinuityView) {
   const { previous, position, headKey, rows } = view;
   const through = previous?.through ?? 0;
   const heads = new Map<string, number>();
@@ -27,44 +30,54 @@ function prepare(route: Route, view: ContinuityView, budget: number): ResumeResu
   }
   if (!heads.size) throw new Error("该范围尚无可整理的记录。");
 
-  const records: ResumePacket["records"] = [];
-  let used = 0;
-  for (const row of rows) {
-    if (row.sequence !== heads.get(row.ref) || (!invalidated && row.sequence <= through)) continue;
-    const { id, ...meta } = row;
-    const body = view.body(id);
-    if (sensitive.test(body.normalize("NFKC"))) throw new Error("经历疑似含凭据，已停止。");
-    if (!body.isWellFormed() || body.includes("\0")) throw new Error("经历正文无法安全交付。");
-    const item = { ...meta, body };
-    used += Buffer.byteLength(JSON.stringify(item));
-    if (used > budget) return limited;
-    records.push(item);
-  }
-  records.reverse();
-  const state = !previous ? "initial" : invalidated ? "invalidated" : records.length ? "review" : "unchanged";
+  const pending = rows.filter(r => r.sequence === heads.get(r.ref) && (invalidated || r.sequence > through)).reverse();
+  const state = !previous ? "initial" : invalidated ? "invalidated" : pending.length ? "review" : "unchanged";
   // Bind the snapshot, not a permission. A competing contribution can change
   // the basis even if the source cursor did not move.
   const basis = createHash("sha256").update(JSON.stringify([
     "resume/v1", route.source, route.scope, position, headKey, previous, ...(view.access ? [view.access] : []),
   ])).digest("hex");
-  const packet: ResumePacket = {
+  const header: Omit<ResumePacket, "records"> = {
     version: 1, ...route, instance: position.instance, sequence: position.sequence, eventKey: headKey,
-    basis, state, previous: invalidated ? null : previous, records,
+    basis, state, previous: invalidated ? null : previous,
   };
-  const json = JSON.stringify(packet);
-  if (sensitive.test(json) || (packet.previous && sensitive.test(packet.previous.summary.normalize("NFKC")))) throw new Error("交接资料疑似含凭据，已停止。");
-  const bytes = Buffer.byteLength(json);
+  if (sensitive.test(JSON.stringify(header)) || (header.previous && sensitive.test(header.previous.summary.normalize("NFKC")))) {
+    throw new Error("交接资料疑似含凭据，已停止。");
+  }
+  return { header, pending };
+}
+
+function prepare(view: ContinuityView, { header, pending }: ReturnType<typeof snapshot>, budget: number): ResumeResult {
+  const packet: ResumePacket = { ...header, records: [] };
+  let bytes = Buffer.byteLength(JSON.stringify(packet));
+  for (const row of pending) {
+    const item = evidence(view, row);
+    bytes += Buffer.byteLength(JSON.stringify(item)) + (packet.records.length ? 1 : 0);
+    if (bytes > budget) return limited;
+    packet.records.push(item);
+  }
   return bytes > budget ? limited : { status: "ready", bytes, packet };
 }
 
 function service(log: NonNullable<Storage["continuity"]>): Continuity {
   return {
+    history(home, target, options = {}) {
+      destination(target.source, target.scope);
+      return log(home, target, "read", view => historyPage(view, options));
+    },
     resume(home, target, bytes = 16384) {
       const route = destination(target.source, target.scope);
       if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > maxBytes) {
         throw new Error("接续预算应为 1–1048576 字节。");
       }
-      return log(home, target, "read", view => prepare(route, view, bytes));
+      return log(home, target, "read", view => prepare(view, snapshot(route, view), bytes));
+    },
+    review(home, target, after) {
+      const route = destination(target.source, target.scope);
+      return log(home, target, "read", view => {
+        const { header, pending } = snapshot(route, view);
+        return reviewPage(view, header, pending, after);
+      });
     },
     contribute(home, target, value) {
       const route = destination(target.source, target.scope);
@@ -74,11 +87,15 @@ function service(log: NonNullable<Storage["continuity"]>): Continuity {
       }
       const { agent, session, summary, basis } = parsed.data;
       return log(home, target, "write", view => {
-        const { packet } = prepare(route, view, maxBytes);
-        if (!packet || packet.basis !== basis) throw new Error("经历或交接已变化，请重新接续并复核。");
+        const current = snapshot(route, view);
+        const { header, pending } = current;
+        // Never accept a legacy full-packet fingerprint for an oversized snapshot.
+        const valid = basis === header.basis ? prepare(view, current, maxBytes).status === "ready"
+          : basis === reviewedBasis(view, header, pending);
+        if (!valid) throw new Error("经历或交接已变化，请重新接续并复核。");
         const item: Handoff = {
           revision: (view.previous?.revision ?? 0) + 1, agent, session, summary,
-          through: packet.sequence, eventKey: packet.eventKey, savedAt: view.now,
+          through: header.sequence, eventKey: header.eventKey, savedAt: view.now,
         };
         view.append(item);
         return item;
@@ -91,6 +108,9 @@ export const continuity = defineComponent({
   name: "continuity",
   inject: ["storage"],
   apply(ctx) {
-    if (ctx.storage.continuity) ctx.provide("continuity", service(ctx.storage.continuity.bind(ctx.storage)));
+    if (!ctx.storage.continuity) return;
+    const log = ctx.storage.continuity.bind(ctx.storage);
+    ctx.provide("continuity", service(log));
+    ctx.provide("episodes", episodeService(log));
   },
 });

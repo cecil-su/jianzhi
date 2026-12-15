@@ -1,7 +1,7 @@
 import type { Route } from "./index.js";
 
 export type PrivacyState = "active" | "paused" | "revoked" | "purged";
-export type PrivacyCounts = { records: number; handoffs: number };
+export type PrivacyCounts = { records: number; handoffs: number; episodeRevisions?: number };
 export interface Privacy {
   status(home: string, route: Route): { state: PrivacyState };
   bind(home: string, route: Route): Route;

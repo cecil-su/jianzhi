@@ -286,6 +286,83 @@ test("recheck revisions, empty results and revoked access before every delivery"
   }
 });
 
+test("history can page past a limited resume and reauthorizes both pages without persisting text", async t => {
+  const home = fresh();
+  const writer = await open(t, home, route.scope, {}, "capture");
+  await writer.prompt("原始片段甲" + "种".repeat(24000));
+  await writer.prompt("修正片段乙");
+  const reader = await open(t, home, route.scope, { customTools: [sampleTool("ordinary", "普通结果")] }, "read");
+  const pages = messages => messages.filter(m => m.toolName === "jianzhi_history" && m.role === "toolResult")
+    .map(m => JSON.parse(m.content[0].text.split("\n").at(-1)));
+  await reader.prompt("继续", [call("resume"), call("history", { limit: 1 }), () => {
+    const [first] = pages(reader.requests.at(-1));
+    assert.equal(first.records[0].text, "修正片段乙");
+    return call("history", { start: first.next, head: first.head, limit: 1 });
+  }, () => {
+    const [first, second] = pages(reader.requests.at(-1));
+    assert.equal(first.status, "ready");
+    assert.match(second.records[0].text, /^原始片段甲/);
+    assert.equal(second.records[0].nextOffset, 160);
+    assert.equal(second.basis, undefined);
+    app.require("storage").privacy.change(home, route, "pause");
+    return ordinary();
+  }, reply("结束")]);
+  assert.match(resultText(reader.requests[1], "resume"), /limited/);
+  assert.deepEqual(pages(reader.requests.at(-1)).map(p => p.status), ["unavailable", "unavailable"]);
+  assert.doesNotMatch(JSON.stringify(reader.manager.getEntries()), /原始片段甲|修正片段乙/);
+});
+
+test("review supplies only the current fragment; a fresh session inherits the completed contribution", async t => {
+  const home = fresh();
+  const a = await open(t, home);
+  const next = call("review", { advance: true });
+  const page = messages => JSON.parse(resultText(messages, "review").split("\n").at(-1));
+  const start = "独立首段" + "种".repeat(26000) + "改为周三";
+  await a.prompt(start, [call("review"), ({ messages }) => {
+    const first = page(messages);
+    assert.equal(first.status, "more");
+    assert.equal(first.basis, undefined);
+    assert.ok(first.records[0].body.startsWith("独立首段"));
+    return next;
+  }, ({ messages }) => {
+    const last = page(messages);
+    assert.equal(last.status, "complete");
+    assert.equal(last.records[0].part, 1);
+    assert.ok(last.records[0].body.endsWith("改为周三"));
+    assert.doesNotMatch(resultText(messages, "review"), /独立首段/);
+    return call("contribute", { basis: last.basis, summary: "改为周三" });
+  }, reply("完成")]);
+  assert.equal(packet(home).previous.through, 1);
+  const receipts = a.manager.getEntries().filter(e => e.message?.toolName === "jianzhi_review");
+  assert.equal(receipts.length, 2);
+  assert.doesNotMatch(JSON.stringify(receipts), /独立首段|改为周三|basis/);
+  const b = await open(t, home);
+  await b.prompt("继续");
+  assert.equal(background(b.requests[0]).previous.summary, "改为周三");
+});
+
+test("review cannot advance after a new input, concurrent update or permission change", async t => {
+  const home = fresh();
+  const a = await open(t, home);
+  const next = call("review", { advance: true });
+  await a.prompt("早期依据" + "种".repeat(26000), [call("review"), reply("停止")]);
+  await a.prompt("补充", [next, call("review"), () => {
+    app.require("memory").capture(home, route, "pi-live-v1", {
+      key: "other:1", occurredAt: new Date().toISOString(),
+      entries: [{ ref: "other:1", kind: "interactive", body: "并发变更", related: [] }],
+    });
+    return next;
+  }, ({ messages }) => {
+    assert.match(resultText(messages, "review"), /unavailable/);
+    return call("review");
+  }, () => {
+    app.require("storage").privacy.change(home, route, "pause");
+    return next;
+  }, reply("结束")]);
+  assert.equal(queryResult(a.requests[3], "review").isError, true);
+  assert.doesNotMatch(JSON.stringify(a.requests.at(-1).filter(m => m.role === "toolResult")), /早期依据|basis/);
+});
+
 test("bound selectors, replace duplicate reads and distinguish expired and limited results", async t => {
   const home = fresh();
   const a = await open(t, home, route.scope, {}, "capture");
@@ -300,6 +377,43 @@ test("bound selectors, replace duplicate reads and distinguish expired and limit
     assert.deepEqual(statuses, ["expired", "expired", "empty", "empty", "limited", "limited"]);
     assert.doesNotMatch(JSON.stringify(messages), /大段资料大段资料/);
   }
+});
+
+test("a new opted-in Pi session uses revised episode evidence without recording the injected understanding", async t => {
+  const home = fresh();
+  const a = await open(t, home, route.scope, {}, "collaborate", dialogue);
+  await a.prompt("雨天不浇水", [reply("了解")]);
+  const episodes = app.require("episodes");
+  const { basis, records } = episodes.plan(home, route);
+  const { ref, sequence } = records[0];
+  const title = "合成情景未写入会话";
+  episodes.apply(home, route, basis, "demo", { upsert: [{ id: "garden", title, points: [
+    { kind: "statement", text: "雨天不浇水", evidence: [{ ref, sequence }] },
+  ] }], retire: [] });
+  const disabled = await open(t, home, route.scope, {}, "read");
+  await disabled.prompt("接续", [call("episodes"), reply("结束")]);
+  assert.doesNotMatch(JSON.stringify(disabled.requests), /合成情景/);
+  assert.equal(queryResult(disabled.requests.at(-1), "episodes").isError, true);
+  const b = await open(t, home, route.scope, { customTools: [sampleTool("ordinary", "普通结果")] },
+    "collaborate", { ...dialogue, episodes: true });
+  await b.prompt("现在呢", [ordinary(), call("episodes"), () => {
+    app.require("memory").capture(home, route, "pi-live-v1", {
+      key: "correction", occurredAt: new Date().toISOString(),
+      entries: [{ ref, kind: "interactive", body: "改成看土壤湿度", related: [] }],
+    });
+    return ordinary();
+  }, reply("已核对")]);
+  for (const messages of b.requests.slice(0, 3)) {
+    assert.match(JSON.stringify(messages), /合成情景/);
+    assert.match(JSON.stringify(messages), /有后续经历未整理/);
+  }
+  assert.match(resultText(b.requests[2], "episodes"), /雨天不浇水/);
+  assert.match(resultText(b.requests[3], "episodes"), /"invalidated":1/);
+  assert.doesNotMatch(JSON.stringify(b.requests[3]), /合成情景|雨天不浇水/);
+  assert.match(JSON.stringify(b.requests[3]), /改成看土壤湿度/);
+  assert.doesNotMatch(JSON.stringify(b.manager.getEntries()), /合成情景|雨天不浇水/);
+  assert.doesNotMatch(JSON.stringify(packet(home)), /合成情景/);
+  assert.equal(episodes.current(home, route).through, 2);
 });
 
 test("untrusted and undelivered inputs cannot capture, inject, or contribute", async t => {

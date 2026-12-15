@@ -37,6 +37,42 @@ async function fixture(t) {
   return { run, plugin, root, dir, home, manifest, entry, marker, runtime };
 }
 
+test("organize uses a separate permitted model call, skips unchanged input and rejects invalid output", async t => {
+  const { run, plugin, dir, home, entry, marker } = await fixture(t);
+  await run("init");
+  writeFileSync(join(home, "config.json"), JSON.stringify({ version: 1, model: { provider: "fake", id: "model" } }));
+  writeFileSync(entry, `import { appendFileSync, readFileSync } from "node:fs";
+    const { input } = JSON.parse(readFileSync(0, "utf8"));
+    const data = JSON.parse(input.prompt.split("\\n").at(-1));
+    appendFileSync(${JSON.stringify(marker)}, JSON.stringify(data.records.map(r => r.ref))+"\\n");
+    const {ref, sequence, body} = data.records[0];
+    const result = { upsert: [{ id: "plan", title: "安排", points: [
+      { kind: "decision", text: body, evidence: [{ ref, sequence }] }
+    ] }], retire: [] };
+    console.log(JSON.stringify({ version: 1, text: ref === "bad" ? "invalid" : JSON.stringify(result), tokens: 17 }));
+  `);
+  await plugin("install", dir);
+  await plugin("enable", base.id);
+  const scope = ["--scope", "test"];
+  const args = ["organize", ...scope, "--plugin", base.id, "--allow", "model.invoke"];
+  await run("remember", "改到周三", "--ref", "one", ...scope);
+  assert.equal((await run(...args.slice(0, -1), "network")).ok, false);
+  assert.equal(existsSync(marker), false);
+  const first = await run(...args);
+  assert.equal(first.status, "saved", JSON.stringify(first));
+  assert.equal(first.tokens, 17);
+  assert.equal((await run(...args)).status, "unchanged");
+  await run("remember", "改到周四", "--ref", "two", ...scope);
+  assert.equal((await run(...args)).through, 2);
+  const latest = await run("episodes", ...scope);
+  assert.equal(latest.entries[0].points[0].text, "改到周四");
+  assert.equal((await run("episodes", ...scope, "--revision", "1")).entries[0].points[0].text, "改到周三");
+  await run("remember", "临时消息", "--ref", "bad", ...scope);
+  assert.equal((await run(...args)).ok, false);
+  assert.equal((await run("episodes", ...scope)).through, 2);
+  assert.equal(readFileSync(marker, "utf8"), '["one"]\n["two"]\n["bad"]\n');
+});
+
 test("local registration is inert and reversible, with an explicit enable switch", async t => {
   const { run, plugin, dir, home, marker, entry } = await fixture(t);
   const preview = await plugin("inspect", dir);

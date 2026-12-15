@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { name, sensitive, type Privacy, type Route } from "@jianzhi/protocol";
+import { clearEpisodes } from "./episodes.js";
 import { status, withMemory } from "./database.js";
 import { authorize, exclude, key, policy, reseal, setState, upgrade } from "./policy.js";
 
@@ -12,6 +13,7 @@ function streamId(db: DatabaseSync, route: Route) {
 // A handoff summarizes a whole prefix, not individual statements. Do not try
 // to redact free text selectively. Keep empty events for source prefix checks.
 export function erase(db: DatabaseSync, id: number, ref: string | null) {
+  const episodeRevisions = clearEpisodes(db, id);
   const handoffs = db.prepare("DELETE FROM handoffs WHERE stream_id=?").run(id).changes;
   db.exec("INSERT INTO records_fts(records_fts,rank) VALUES('secure-delete',1)");
   db.prepare(`DELETE FROM records_fts WHERE rowid IN
@@ -25,7 +27,7 @@ export function erase(db: DatabaseSync, id: number, ref: string | null) {
       WHERE stream_id=? AND EXISTS (SELECT 1 FROM json_each(related) WHERE value=?)`).run(ref, id, ref);
   }
   db.exec("INSERT INTO records_fts(records_fts) VALUES('integrity-check')");
-  return { records: Number(records), handoffs: Number(handoffs) };
+  return { records: Number(records), handoffs: Number(handoffs), ...(episodeRevisions ? { episodeRevisions } : {}) };
 }
 
 function change<T>(home: string, route: Route, action: (db: DatabaseSync) => T) {

@@ -3,7 +3,8 @@ export type { Privacy, PrivacyCounts, PrivacyState } from "./privacy.js";
 import type { ContinuityView } from "./continuity.js";
 import { z } from "zod";
 
-export type { Continuity, Contribution, ContinuityView, Handoff, ResumePacket, ResumeResult } from "./continuity.js";
+export type { Episode, EpisodeLedger, EpisodePlan, EpisodePoint, EpisodeRevision, Episodes, EpisodeView, Evidence } from "./episodes.js";
+export type { Continuity, Contribution, ContinuityView, Handoff, HistoryOptions, HistoryPage, ResumePacket, ResumeResult, ReviewPage } from "./continuity.js";
 
 export { type Capability, capabilitySchema, type Manifest, manifestSchema, pluginId } from "./plugin.js";
 

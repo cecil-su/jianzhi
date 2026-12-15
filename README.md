@@ -34,8 +34,12 @@ node dist/index.js recall "半小时"
 | `init` / `status` / `doctor` | 初始化、只读查看状态、额外检查 SQLite |
 | `remember <正文> [--ref ID] [--link ID...]` | 在 local 来源追加原生经历；引用缺省时生成 UUID |
 | `recall <查询> [--ref] [--at 2026-01-01T08:00:00+08:00]` | 回忆原文片段或按完整引用定位，可回放到来源可见时点 |
+| `history --scope NAME [--source NAME] [--order older\|newer] [--query TEXT] [--kind KIND]` | 从最近或最早开始分页查阅当前有效原文；用 start、head 翻页，不生成贡献依据。见[查阅合同](docs/07-Agent接入.md) |
 | `resume --scope NAME [--source NAME] [--bytes N]` | 只读获取最近贡献及待复核记录，不自动确认或消耗进度 |
+| `review --scope NAME [--source NAME] [--after CURSOR]` | 完整包超限时从头逐页复核，末页才提供贡献依据；普通 history 查阅保持只读 |
 | `contribute --scope NAME [--source NAME]` | 从标准输入提交经复核的 Agent 摘要和接续位置；首次成功时确保数据库至少为结构 9 |
+| `episodes --scope NAME [--source NAME] [--revision N]` | 离线查看情景、整理位置及证据引用，历史版本仍过滤失效项 |
+| `organize --scope NAME [--source NAME] --plugin ID --allow 权限` | 手动启动一次[独立增量整理](docs/07-Agent接入.md)，可能发送原文并保存新版本 |
 | `privacy status/pause/unpause/revoke/forget/purge` | 显式指定 --source 和 --scope，查看范围状态、暂停、恢复、永久撤权或清除 |
 | `backup <file>` / `restore <file> --to <dir>` | 备份至新文件；用当前原库核验后恢复到全新目录。均需绝对路径 |
 | `ingest --source NAME` / `cursor --source NAME` | 从标准输入导入外部 JSON 快照、读取同步位置 |
@@ -84,7 +88,7 @@ node dist/index.js privacy unpause --source local --scope garden/main
 `config.json` 默认为 `{"version":1,"model":null}`。可选模型偏好为 `{"provider":"example","id":"example-model"}`，不包含可执行路径或凭据。模型程序是否接受该偏好由具体实现决定。
 
 - 数据库结构 1：首次有效记录或导入时事务升级到 3。结构 2：不自动迁移，保留旧目录，使用对应旧版读取；另建空目录后由外部适配器重新导入获准资料。新结构无法保证与旧版投影完全一致。
-- 新库为结构 3。只读接续不升级。首次成功贡献将结构 3 升至 9；首次成功修改保护状态、遗忘或备份会升级到结构 10。旧程序无法打开新结构；保留原库，先在独立副本试用。4–8 属于独立原型，本分支拒绝打开，不跨分支迁移。
+- 新库为结构 3。只读接续不升级。首次成功贡献将结构 3 升至 9；保护修改或备份至少需要结构 10，首次成功保存情景会升级到结构 11。旧程序无法打开新结构；保留原库，先在独立副本试用。4–8 属于独立原型，本分支拒绝打开，不跨分支迁移。
 - 配置与数据库不跨文件原子提交。缺失其一或版本不兼容时停止，请保留现场，恢复匹配文件对或另选目录。
 - 正文和索引以明文保存。上游删除或撤权不自动清除已保存副本。本地遗忘不处理独立备份、Pi 历史或外部系统。只用允许保留的资料，详见[安全边界](docs/08-安全与数据所有权.md)。
 

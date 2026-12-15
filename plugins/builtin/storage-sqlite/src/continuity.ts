@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { ContinuityView, ReadView, Route } from "@jianzhi/protocol";
 import { z } from "zod";
+import { episodeLedger } from "./episodes.js";
 import { withMemory } from "./database.js";
 import { authorize, continuityVersion, migrate } from "./policy.js";
 
@@ -41,6 +42,7 @@ export function continuityLog<T>(home: string, route: Route, mode: "read" | "wri
     const { rows, body } = readView(db, id, null);
     return select({
       ...(access === "initial" ? {} : { access }), now, rows, body, position, headKey: eventKey, previous,
+      episodes: episodeLedger(db, id, mode, position.sequence),
       append(item) {
         if (mode !== "write" || item.revision !== (previous?.revision ?? 0) + 1 ||
             item.eventKey !== eventKey || item.through !== position.sequence) {

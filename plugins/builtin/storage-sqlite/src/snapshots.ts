@@ -9,6 +9,7 @@ import type { Privacy } from "@jianzhi/protocol";
 import { verify, withMemory } from "./database.js";
 import { excluded, isolation, policy, privacyVersion, reseal, setState, upgrade, verifyPolicy, version } from "./policy.js";
 import { memorySchema } from "./schema.js";
+import { clearEpisodes, episodeHead } from "./episodes.js";
 import { erase } from "./privacy.js";
 
 function streams(db: DatabaseSync) {
@@ -64,6 +65,9 @@ function replay(live: DatabaseSync, db: DatabaseSync) {
     if (current.sequence !== sequence || policy(live, stream).generation !== oldGeneration.get(id) ||
         lastRevision(db, id) !== lastRevision(live, id)) {
       db.prepare("DELETE FROM handoffs WHERE stream_id=?").run(id);
+      clearEpisodes(db, id);
+    } else if (episodeHead(db, id) !== episodeHead(live, id)) {
+      clearEpisodes(db, id);
     }
     paused++;
   }

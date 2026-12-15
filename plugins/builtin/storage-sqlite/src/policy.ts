@@ -5,6 +5,7 @@ import { destination, type PrivacyState, type Route } from "@jianzhi/protocol";
 // Versions 4–8 belong to a different experimental migration chain.
 export const continuityVersion = 9;
 export const privacyVersion = 10;
+export const episodeVersion = 11;
 export const isolation = "无法核实快照或当前保护记录，保持隔离。";
 
 // Use a separate ledger: an Agent must never write into a source snapshot or
@@ -33,7 +34,7 @@ export function version(db: DatabaseSync) {
 }
 
 export function upgrade(db: DatabaseSync) {
-  if (version(db) === privacyVersion) return;
+  if (version(db) >= privacyVersion) return;
   if (version(db) < continuityVersion) migrate(db);
   db.exec(`
     CREATE TABLE protection (

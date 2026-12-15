@@ -14,7 +14,7 @@ export function addPrivacyCommands(cli: Command, runtime: Runtime, home: () => s
   const scoped = (cmd: Command) => cmd.requiredOption("--source <name>", "来源，原生记录填 local")
     .requiredOption("--scope <name>", "本次操作的范围");
   const report = (counts: PrivacyCounts) => {
-    show(counts, `已清除 ${counts.records} 条原文及 ${counts.handoffs} 条交接。旧备份可能仍含原文。`);
+    show(counts, `已清除 ${counts.records} 条原文、${counts.handoffs} 条交接、${counts.episodeRevisions ?? 0} 个情景版本。旧备份可能仍含原文。`);
   };
 
   scoped(group.command("status").description("查看范围状态，不读取正文"))
@@ -35,7 +35,7 @@ export function addPrivacyCommands(cli: Command, runtime: Runtime, home: () => s
     });
   }
 
-  scoped(group.command("forget").description("清除同一引用的所有修订、索引及该范围的所有交接"))
+  scoped(group.command("forget").description("清除同一引用的所有修订、索引及该范围的所有交接和情景版本"))
     .requiredOption("--ref <id>", "要遗忘的原文引用")
     .requiredOption("--sequence <n>", "该引用最新修订的经历序号")
     .action(({ source, scope, ref, sequence }) => {
